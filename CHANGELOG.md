@@ -15,6 +15,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and `test/integration/` checks it in CI: sign-up, SASL, staying in rooms
   while away, catching up with CHATHISTORY, several devices, and taking an
   account offline. See docs/server.md and the Always-On Service spec.
+  Ergo keeps its lock file with its data (the service may only write
+  there; the first install stopped on this), the test server has the same
+  restriction, and running `install.sh` again reuses earlier answers.
 - **Usage numbers without tracking.** The call server counts calls
   started and answered each day, voice and video apart (totals only), and
   `server/picture-host/check-stats.sh` shows the last 30 days. The website

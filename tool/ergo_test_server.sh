@@ -40,17 +40,20 @@ if [ ! -x "$ERGO" ]; then
 fi
 
 # The production config, with its listener block (between the BEGIN/END
-# markers) swapped for one plaintext port on loopback.
+# markers) swapped for one plaintext port on loopback, and /var/lib/ergo/
+# (the data folder) moved into $WORK/data.
+mkdir -p "$WORK/conf" "$WORK/data"
 awk -v port="$PORT" '
   /# BEGIN IRCage listeners/ { print "        \"127.0.0.1:" port "\":"; skip = 1; next }
   /# END IRCage listeners/ { skip = 0; next }
   !skip { print }
-' "$ROOT/server/irc/ircd.yaml" > "$WORK/ircd.yaml"
-cp "$ROOT/server/irc/ircd.motd" "$WORK/"
+' "$ROOT/server/irc/ircd.yaml" | sed "s|/var/lib/ergo/|$WORK/data/|g" > "$WORK/conf/ircd.yaml"
+cp "$ROOT/server/irc/ircd.motd" "$WORK/conf/"
+# Like the server's systemd service, Ergo may only write to its data
+# folder: a relative path that writes next to the config fails here too.
+chmod 555 "$WORK/conf"
 
 # Test-only settings, applied over the config by Ergo itself.
-export ERGO__DATASTORE__PATH="$WORK/ircd.db"
-export ERGO__DATASTORE__SQLITE__DATABASE_PATH="$WORK/history.db"
 export ERGO__ACCOUNTS__REGISTRATION__EMAIL_VERIFICATION__ENABLED=false
 export ERGO__LANGUAGES__PATH="$CACHE/$NAME/languages"
 # Tests connect from localhost, which production exempts from logging in
@@ -61,7 +64,7 @@ export ERGO__ACCOUNTS__REGISTRATION__THROTTLING='{"enabled": false}'
 # bcrypt hash of "testoper".
 export ERGO__OPERS__ADMIN__PASSWORD='$2a$04$kP9Lrhiho2UTyzruHnI5T.zNxOI1aGJmWVOmAC3WqP3BU8MXECVua'
 
-cd "$WORK"
+cd "$WORK/conf"
 "$ERGO" initdb --conf ircd.yaml --quiet
 echo "Ergo $ERGO_VERSION on 127.0.0.1:$PORT (data in $WORK)"
 exec "$ERGO" run --conf ircd.yaml --quiet

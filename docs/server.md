@@ -99,9 +99,10 @@ Resend (resend.com, free for 3,000 emails a month, 100 a day) or Amazon SES:
 ### 4. Run the install script
 
 ```sh
-gcloud compute scp --recurse server/irc ircage-irc:~ --zone=us-east1-b
-gcloud compute ssh ircage-irc --zone=us-east1-b
-cd irc && sudo ./install.sh
+# In the VM's SSH window (Compute Engine → VM instances → SSH):
+sudo apt-get update && sudo apt-get install -y git
+git clone --depth 1 https://github.com/djc998/mircmobile.git
+cd mircmobile/server/irc && sudo ./install.sh
 ```
 
 It asks for: an email for Let's Encrypt, the SMTP server, user name and
@@ -124,7 +125,7 @@ same against a local copy (below).
 | Logs | `journalctl -u ergo -f` |
 | Restart / reload config | `sudo systemctl restart ergo` / `sudo systemctl reload ergo` |
 | Operator | `/OPER admin <password>` in any IRC client |
-| Update Ergo or the config | change `ERGO_VERSION` or `ircd.yaml`, copy the folder again, `sudo ./install.sh` |
+| Update Ergo or the config | on the server: `cd ~/mircmobile && git pull && cd server/irc && sudo ./install.sh` (it reuses your earlier answers) |
 | Backups | `/var/backups/ergo/` (nightly, 7 days) and the disk snapshots |
 
 ### Restoring
