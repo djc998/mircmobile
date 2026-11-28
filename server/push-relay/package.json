@@ -1,0 +1,11 @@
+{
+  "name": "ircage-push-relay",
+  "private": true,
+  "type": "module",
+  "description": "Turns the IRC server's Web Push messages into Firebase pushes for the IRCage apps.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node server.js"
+  }
+}

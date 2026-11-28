@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Push relay for IRCage (step 1 of push notifications).**
+  `server/push-relay` receives the IRC server's encrypted Web Push messages
+  (private messages and mentions while you're away), checks they're from
+  the server, and sends them to phones through Firebase. `install.sh` sets
+  it up on push.ircage.com. Checked against the RFC 8291 example and Ergo's
+  own Web Push library. The app side comes next; see docs/push.md.
 - **Chat on IRCage.** The welcome screen starts with IRCage's own network:
   create a free account (name, email, password, then the code from the
   email; pasting the whole line works) or sign in, and you're in #ircage

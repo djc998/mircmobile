@@ -1,0 +1,28 @@
+# IRCage push relay: Web Push from the IRC server -> Firebase -> phones.
+# Installed by server/irc/install.sh as /etc/systemd/system/ircage-push.service.
+[Unit]
+Description=IRCage push relay
+After=network-online.target ergo.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ircage-push
+Group=ircage-push
+WorkingDirectory=/opt/ircage-push
+EnvironmentFile=/etc/ircage/push.env
+ExecStart=/usr/bin/node /opt/ircage-push/server.js
+Restart=on-failure
+RestartSec=5
+# Port 443 without running as root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/ircage-push
+MemoryMax=150M
+
+[Install]
+WantedBy=multi-user.target

@@ -18,6 +18,9 @@
 #   - firewall: SSH, 80 (certificate renewals), 443 (push relay, later), 6697
 #   - nightly backups (7 days kept) and email alerts for memory, disk,
 #     traffic and Ergo stopping
+#   - the push relay (server/push-relay) on https://$PUSH_DOMAIN, as the
+#     systemd service `ircage-push`; it sends pushes once the Firebase key
+#     is at /etc/ircage-push/firebase-service-account.json (docs/push.md)
 #
 # Settings (environment variables; asked for when missing):
 #   DOMAIN            irc.ircage.com
@@ -57,6 +60,7 @@ ask() { # variable, prompt, [secret]
 }
 
 DOMAIN="${DOMAIN:-irc.ircage.com}"
+PUSH_DOMAIN="${PUSH_DOMAIN:-push.${DOMAIN#*.}}"
 # Running again: reuse the answers from last time (the environment wins).
 if [ -f /etc/ircage/alerts.env ]; then
   saved() { (. /etc/ircage/alerts.env && printf '%s' "${!1:-}"); }
@@ -66,7 +70,8 @@ if [ -f /etc/ircage/alerts.env ]; then
   ALERT_TO="${ALERT_TO:-$(saved ALERT_TO)}"
 fi
 # Only needed for the first certificate.
-[ -d "/etc/letsencrypt/live/$DOMAIN" ] || ask LE_EMAIL "Email for Let's Encrypt notices"
+[ -d "/etc/letsencrypt/live/$DOMAIN" ] && [ -d "/etc/letsencrypt/live/$PUSH_DOMAIN" ] ||
+  ask LE_EMAIL "Email for Let's Encrypt notices"
 ask SMTP_HOST "SMTP server (smtp.resend.com or your SES endpoint)"
 ask SMTP_USERNAME "SMTP user name (resend, for Resend)"
 ask SMTP_PASSWORD "SMTP password or API key" secret
@@ -83,7 +88,7 @@ echo "== Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q curl ca-certificates certbot sqlite3 ufw vnstat \
-  unattended-upgrades cron python3
+  unattended-upgrades cron python3 nodejs
 
 echo "== Swap (1 GB)"
 if ! swapon --show | grep -q /swapfile; then
@@ -188,6 +193,73 @@ fi
 systemctl enable ergo >/dev/null
 systemctl restart ergo
 
+echo "== Push relay on $PUSH_DOMAIN"
+id ircage-push >/dev/null 2>&1 ||
+  useradd --system --home /var/lib/ircage-push --shell /usr/sbin/nologin ircage-push
+install -d -o ircage-push -g ircage-push -m 750 /var/lib/ircage-push
+# The Firebase key lives here, readable by the relay only.
+install -d -o root -g ircage-push -m 750 /etc/ircage-push
+FIREBASE_KEY=/etc/ircage-push/firebase-service-account.json
+if [ -f "$FIREBASE_KEY" ]; then
+  chown root:ircage-push "$FIREBASE_KEY"
+  chmod 640 "$FIREBASE_KEY"
+fi
+rm -rf /opt/ircage-push
+install -d -m 755 /opt/ircage-push /opt/ircage-push/tls
+cp -r "$HERE/../push-relay/server.js" "$HERE/../push-relay/src" "$HERE/../push-relay/package.json" /opt/ircage-push/
+PUSH_HOOK=/etc/letsencrypt/renewal-hooks/deploy/ircage-push.sh
+cat >"$PUSH_HOOK" <<HOOKEOF
+#!/bin/sh
+# Copies the push relay's renewed certificate, then restarts it.
+install -m 640 -o root -g ircage-push /etc/letsencrypt/live/$PUSH_DOMAIN/fullchain.pem /opt/ircage-push/tls/fullchain.pem
+install -m 640 -o root -g ircage-push /etc/letsencrypt/live/$PUSH_DOMAIN/privkey.pem /opt/ircage-push/tls/privkey.pem
+systemctl restart ircage-push 2>/dev/null || true
+HOOKEOF
+chmod 755 "$PUSH_HOOK"
+if [ ! -d "/etc/letsencrypt/live/$PUSH_DOMAIN" ]; then
+  certbot certonly --standalone --non-interactive --agree-tos \
+    -m "$LE_EMAIL" -d "$PUSH_DOMAIN"
+fi
+"$PUSH_HOOK"
+# The IRC server's VAPID public key, from its ISUPPORT (VAPID=...), over
+# the loopback port (local connections need no account). Only pushes
+# signed with it are accepted.
+VAPID_KEY=""
+for _ in 1 2 3 4 5; do
+  VAPID_KEY=$(python3 - <<'PY' || true
+import socket, re
+s = socket.create_connection(("127.0.0.1", 6667), timeout=5)
+s.sendall(b"NICK vapidcheck\r\nUSER v 0 * :v\r\n")
+data = b""
+while b" 376 " not in data and b" 422 " not in data:
+    chunk = s.recv(4096)
+    if not chunk:
+        break
+    data += chunk
+s.sendall(b"QUIT\r\n")
+m = re.search(rb" VAPID=([A-Za-z0-9_-]+)", data)
+print(m.group(1).decode() if m else "")
+PY
+)
+  [ -n "$VAPID_KEY" ] && break
+  sleep 2
+done
+if [ -z "$VAPID_KEY" ]; then
+  echo "Couldn't read the IRC server's VAPID key; is Ergo running?" >&2
+  exit 1
+fi
+printf 'PUBLIC_URL=%q\nNETWORK=%q\nVAPID_KEYS=%q\nTLS_CERT=%q\nTLS_KEY=%q\nPORT=443\nSTORE=%q\nFIREBASE_KEY=%q\n' \
+  "https://$PUSH_DOMAIN" "$DOMAIN" "$VAPID_KEY" /opt/ircage-push/tls/fullchain.pem \
+  /opt/ircage-push/tls/privkey.pem /var/lib/ircage-push/subscriptions.json \
+  "$FIREBASE_KEY" >/etc/ircage/push.env
+chmod 644 /etc/ircage/push.env
+cp "$HERE/../push-relay/ircage-push.service" /etc/systemd/system/ircage-push.service
+systemctl daemon-reload
+systemctl enable ircage-push >/dev/null
+systemctl restart ircage-push
+[ -f "$FIREBASE_KEY" ] ||
+  echo "Note: no Firebase key yet; the push relay runs, but pushes wait for $FIREBASE_KEY (docs/push.md)."
+
 echo "== Backups and alerts"
 install -m 755 "$HERE/ircage-backup" /usr/local/bin/ircage-backup
 install -m 755 "$HERE/ircage-alerts" /usr/local/bin/ircage-alerts
@@ -207,7 +279,8 @@ if systemctl is-active --quiet ergo; then
   echo
   echo "Done. $DOMAIN is running Ergo $ERGO_VERSION on port 6697."
   $FIRST_INSTALL && echo "Operator login: /OPER admin <the password you chose>"
-  echo "Logs: journalctl -u ergo -f"
+  echo "Push relay: https://$PUSH_DOMAIN ($(systemctl is-active ircage-push))"
+  echo "Logs: journalctl -u ergo -f (and -u ircage-push)"
 else
   echo "Ergo didn't start; see: journalctl -u ergo -n 50" >&2
   exit 1
