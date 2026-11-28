@@ -63,6 +63,7 @@
       ([ircage-account.md](features/ircage-account.md)); password reset
       and sign-out still to do
 - [ ] M3 push notifications (relay + Firebase)
+- [ ] M6 trial: staying online on DALnet and EFnet for a few users (soju), before M4/M5
 - [ ] M4 delete account, operator tools
 - [ ] M5 IRCage Plus, ads, tier-sync
 - [ ] M6 outside networks for Plus (soju)

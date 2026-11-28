@@ -28,7 +28,7 @@ IRCage will run its own IRC network at irc.ircage.com where users stay online ev
 | Server | **Free e2-micro, move later** | Plan on a few hundred always-on users, not 1,000. Outbound data past ~1 GB/month is billed. The install script sets up memory, disk and traffic alerts. |
 | Email at sign-up | **Required and verified** | Ergo sends a code by email through an outside sender (Resend or Amazon SES; free at this size). Sign-up gains a "check your email" step, typed in the app. Password reset by email for everyone. |
 | Starter channels | **#ircage and #help** | Joined automatically; you moderate both at launch. |
-| Outside networks | **Plus-only, in v1, as M6** | soju on the same server. Risks: Libera and OFTC limit connections per IP (ask their staff for a bouncer exemption before launch), Libera wants SASL from cloud IP ranges, and soju adds memory. Launch with a cap, such as 3 outside networks per Plus user. |
+| Outside networks | **Plus-only, in v1, as M6, with a trial right after push** | soju on the same server. Risks: Libera and OFTC limit connections per IP (ask their staff for a bouncer exemption before launch), Libera wants SASL from cloud IP ranges, and soju adds memory. Launch with a cap, such as 3 outside networks per Plus user. |
 | 1:1 messages | **Plain IRC DMs** | As the app does now; photos, files and calls stay on share.ircage.com. |
 
 ## Architecture
@@ -312,6 +312,8 @@ The service starts at $0/month and about 6 Plus subscribers pay for the first pa
 
 Build in six milestones; each ships on iOS, Android and macOS together and ends with tests passing and docs updated.
 
+**Order (changed Nov 28, 2026):** M1 → M2 → **M3 push** → **M6 trial** (a few users on DALnet and EFnet) → M4 → M5 → M6 in full. A new network starts empty, so staying online on the big networks people already use is likely the stronger reason to pay for Plus; it gets tested before ads and paywalls are built.
+
 **M1 — Server live**
 
 - [ ] Create Google Cloud account and e2-micro VM; reserve static IP
@@ -356,6 +358,13 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 * [ ] Tier-sync service: RevenueCat webhooks, adjustable free always-on window (7 days at launch), A/B group support, warning push 4 hours before it ends, re-enable on app open
 
 - [ ] Cross-device purchases: RevenueCat `logIn` with the IRCage account, universal purchase on App Store, web checkout on ircage.com, `/v1/me` plan check, restore and manage-subscription links
+
+**M6 trial — outside networks, a handful of users (right after M3)**
+
+- [ ] soju on the VM for a few test accounts, connected to DALnet and EFnet
+- [ ] Per-user IPv6 addresses from the VM's range (soju can bind each user to its own address), to stay under per-IP connection limits; check how each network counts IPv6
+- [ ] Ask DALnet about a session-limit exception; find EFnet servers that accept bouncer connections
+- [ ] Measure memory per user and how reliably connections stay up
 
 **M6 — Outside networks for Plus (soju)**
 
