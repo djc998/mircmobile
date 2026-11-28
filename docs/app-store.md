@@ -64,10 +64,13 @@ This is a legal question, so check it if you're unsure. Some developers
 of apps with standard encryption also file a yearly self-classification
 report with the US Bureau of Industry and Security.
 
-`ios/Runner/Info.plist` sets `ITSAppUsesNonExemptEncryption` to `true`,
-matching the answer above, so App Store Connect knows the answer from the
-build. If Apple ever issues an export compliance code for the app, add it
-as `ITSEncryptionExportComplianceCode`.
+`ios/Runner/Info.plist` deliberately has **no**
+`ITSAppUsesNonExemptEncryption` key, so App Store Connect asks these
+questions for each build (answer as above). Setting it to `true` makes
+Apple require an `ITSEncryptionExportComplianceCode`, which exists only
+after Apple approves uploaded export documents; uploads without one fail
+with "Invalid Export Compliance Code". Setting it to `false` would claim
+the app has no non-exempt encryption, which needs legal advice first.
 
 ## App information
 
