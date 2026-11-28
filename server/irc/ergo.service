@@ -1,0 +1,30 @@
+# IRCage's IRC server (Ergo). Installed by install.sh as
+# /etc/systemd/system/ergo.service.
+[Unit]
+Description=IRCage IRC server (Ergo)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ergo
+Group=ergo
+WorkingDirectory=/opt/ergo
+ExecStart=/opt/ergo/ergo run --conf /opt/ergo/ircd.yaml
+# Ergo reloads its config and TLS certificate on SIGHUP (like /REHASH).
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+# Hardening: Ergo only needs its data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/ergo
+AmbientCapabilities=
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

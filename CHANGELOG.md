@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **IRCage's own network, step 1 (server).** `server/irc/` has the config
+  for irc.ircage.com (Ergo 2.19.1: accounts only, verified email,
+  always-on, a year of history in SQLite, push) and `install.sh`, which
+  sets up a Debian 12 server with a certificate, firewall, backups and
+  email alerts. `tool/ergo_test_server.sh` runs the same config locally,
+  and `test/integration/` checks it in CI: sign-up, SASL, staying in rooms
+  while away, catching up with CHATHISTORY, several devices, and taking an
+  account offline. See docs/server.md and the Always-On Service spec.
 - **Usage numbers without tracking.** The call server counts calls
   started and answered each day, voice and video apart (totals only), and
   `server/picture-host/check-stats.sh` shows the last 30 days. The website
