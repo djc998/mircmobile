@@ -198,6 +198,7 @@ void main() {
       ),
     );
     await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await tester.ensureVisible(find.text('Libera.Chat'));
     await tester.tap(find.text('Libera.Chat'));
     await tester.pumpAndSettle();
     transport.incoming

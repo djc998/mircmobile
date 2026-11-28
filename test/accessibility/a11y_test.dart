@@ -78,6 +78,7 @@ Future<void> connect(WidgetTester tester, FakeTransport t) async {
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Libera.Chat'));
   await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text('Libera.Chat'));
   await tester.tap(find.text('Libera.Chat'));
   await tester.pumpAndSettle();
   t.incoming

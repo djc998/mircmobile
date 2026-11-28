@@ -59,7 +59,9 @@
 ## v3: IRCage network ([spec](features/IRCage%20Always-On%20Service%20Spec.md))
 - [~] M1 server: config, install script and integration tests done
       ([server.md](server.md)); the VM, DNS and email sender still to set up
-- [ ] M2 "Chat on IRCage" sign-up and sign-in in the app
+- [~] M2 "Chat on IRCage" sign-up and sign-in in the app
+      ([ircage-account.md](features/ircage-account.md)); password reset
+      and sign-out still to do
 - [ ] M3 push notifications (relay + Firebase)
 - [ ] M4 delete account, operator tools
 - [ ] M5 IRCage Plus, ads, tier-sync

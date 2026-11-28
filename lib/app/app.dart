@@ -7,6 +7,7 @@ import 'package:irc_client/features/calls/presentation/call_widgets.dart';
 import 'package:irc_client/features/chat/presentation/chat_shell.dart';
 import 'package:irc_client/features/connection/presentation/network_picker_screen.dart';
 import 'package:irc_client/features/discovery/presentation/room_browser_screen.dart';
+import 'package:irc_client/features/ircage/presentation/ircage_account_screen.dart';
 import 'package:irc_client/features/safety/application/safety_controller.dart';
 import 'package:irc_client/features/safety/presentation/terms_screen.dart';
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
@@ -38,6 +39,12 @@ final routerProvider = Provider<GoRouter>(
         path: '/terms',
         builder: (context, state) =>
             TermsScreen(readOnly: state.uri.queryParameters['read'] == '1'),
+      ),
+      GoRoute(
+        path: '/ircage',
+        builder: (context, state) => IrcageAccountScreen(
+          signIn: state.uri.queryParameters['mode'] == 'signin',
+        ),
       ),
       GoRoute(
         path: '/appearance',

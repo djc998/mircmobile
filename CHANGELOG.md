@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Chat on IRCage.** The welcome screen starts with IRCage's own network:
+  create a free account (name, email, password, then the code from the
+  email; pasting the whole line works) or sign in, and you're in #ircage
+  and #help. Next time it's one tap ("Continue as …"). The account is kept
+  apart from other networks' logins, its password in the keychain. See
+  docs/features/ircage-account.md.
 - **IRCage's own network, step 1 (server).** `server/irc/` has the config
   for irc.ircage.com (Ergo 2.19.1: accounts only, verified email,
   always-on, a year of history in SQLite, push) and `install.sh`, which
