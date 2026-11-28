@@ -17,6 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:irc_client/core/irc/cap_negotiator.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
+import 'package:irc_client/core/irc/irc_transport.dart';
+import 'package:irc_client/core/irc/networks.dart';
+import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 
 final String? _port = Platform.environment['IRCAGE_ERGO_PORT'];
 final int port = int.tryParse(_port ?? '') ?? 0;
@@ -303,5 +306,42 @@ void main() {
     expect(await back.nickServ('SET always-on true'), contains('Successfully'));
     await back.close();
     await o.close();
+  }, skip: skip);
+
+  test("the app's account service signs up and checks sign-ins", () async {
+    // The test server sends no email, so sign-up finishes at once.
+    final service = IrcageAccountService(
+      transportFactory: defaultTransportFactory,
+      network: IrcNetwork(
+        name: 'test',
+        host: host,
+        port: port,
+        useTls: false,
+        description: '',
+      ),
+    );
+    final name = account('app');
+    final outcome = await service.signUp(
+      account: name,
+      email: '$name@example.com',
+      password: password,
+    );
+    expect(outcome.result, SignUpResult.done);
+    expect(
+      (await service.signUp(
+        account: name,
+        email: 'other@example.com',
+        password: password,
+      )).result,
+      SignUpResult.accountTaken,
+    );
+    expect(
+      await service.checkSignIn(account: name, password: password),
+      SignInResult.ok,
+    );
+    expect(
+      await service.checkSignIn(account: name, password: 'not-it-123'),
+      SignInResult.wrongPassword,
+    );
   }, skip: skip);
 }

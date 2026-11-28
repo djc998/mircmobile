@@ -50,6 +50,7 @@ Future<FakeTransport> launch(WidgetTester tester, Size size) async {
 
 Future<void> connect(WidgetTester tester, FakeTransport transport) async {
   await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+  await tester.ensureVisible(find.text('Libera.Chat'));
   await tester.tap(find.text('Libera.Chat'));
   await tester.pumpAndSettle();
   transport.incoming

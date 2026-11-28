@@ -276,6 +276,7 @@ void main() {
     expect(find.textContaining('Continue on'), findsNothing);
     await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
     await openAdvanced(tester);
+    await tester.ensureVisible(find.text('Log in with a registered account'));
     await tester.tap(find.text('Log in with a registered account'));
     await tester.pumpAndSettle();
     await tester.enterText(

@@ -324,10 +324,13 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 **M2 — IRCage network in the app**
 
-- [ ] "Chat on IRCage" onboarding: nickname, password, terms, account registration
-- [ ] SASL login with credentials in secure storage
-- [ ] Background/foreground lifecycle (no `QUIT`), reconnect with backoff
-- [ ] `CHATHISTORY` catch-up into drift cache, `MARKREAD` sync
+- [x] "Chat on IRCage" onboarding: name, email, password, terms, account registration and the emailed code ([ircage-account.md](ircage-account.md))
+- [x] SASL login with credentials in secure storage; sign-in checked first; unconfirmed accounts go to the code step
+- [x] Background/foreground lifecycle (no `QUIT`), reconnect with backoff (already in the app, PRs #54 and #56)
+- [x] `CHATHISTORY` catch-up, `MARKREAD` sync (already in the app)
+- [ ] Live name availability while typing (the server has no lookup before login; a taken name is reported on Create)
+- [ ] Password reset by email in the app (the server refuses connections without an account)
+- [ ] Sign out of IRCage in Settings
 
 **M3 — Push notifications**
 

@@ -16,6 +16,8 @@ import 'package:irc_client/features/connection/data/custom_networks.dart';
 import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/connection/presentation/custom_network_sheet.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
+import 'package:irc_client/features/ircage/application/ircage_account.dart';
+import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Welcome: three steps (pick a nickname, choose a network, then find a
@@ -87,6 +89,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
 
   /// Every network in the list: the built-in ones, then the user's own.
   List<IrcNetwork> get _allNetworks => [
+    ircageNetwork,
     ...builtInNetworks,
     for (final n in ref.read(customNetworksProvider)) n.network,
   ];
@@ -145,12 +148,22 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
     return false;
   }
 
-  /// Connects to [networks], keeping any network that is already open.
+  /// Connects to the requested networks, keeping any that are already open.
   ///
   /// Rooms typed in the form only apply when connecting to one network.
   /// The account login is used for the one network picked, or for any
   /// network that has a saved password for that account.
-  Future<void> _connect(List<IrcNetwork> networks) async {
+  Future<void> _connect(List<IrcNetwork> requested) async {
+    // IRCage connects with its own account (nickname = account name).
+    final withIrcage = requested.any((n) => isIrcage(n.host));
+    final networks = [
+      for (final n in requested)
+        if (!isIrcage(n.host)) n,
+    ];
+    if (withIrcage) {
+      final signedIn = await _openIrcage(goToChat: networks.isEmpty);
+      if (!signedIn || networks.isEmpty) return;
+    }
     if (networks.isEmpty || !_checkNick()) return;
     final nick = _nick.text.trim();
     final single = networks.length == 1;
@@ -236,6 +249,20 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
     if (mounted) context.go('/chat');
   }
 
+  /// Connects the saved IRCage account, or opens sign-in when there is
+  /// none. Returns whether it connected.
+  Future<bool> _openIrcage({bool goToChat = true}) async {
+    final saved = await ref.read(ircageAccountRepositoryProvider).load();
+    if (!mounted) return false;
+    if (saved == null) {
+      unawaited(context.push('/ircage?mode=signin'));
+      return false;
+    }
+    await openIrcage(ref, saved);
+    if (mounted && goToChat) context.go('/chat');
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
@@ -281,6 +308,26 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!adding) ...[const _Hero(), const SizedBox(height: 24)],
+                  _IrcageCard(
+                    account: ref
+                        .watch(ircageAccountRepositoryProvider)
+                        .accountName,
+                    session: chat.networks[ircageNetwork.host.toLowerCase()],
+                    onContinue: _openIrcage,
+                    onCreate: () => context.push('/ircage'),
+                    onSignIn: () => context.push('/ircage?mode=signin'),
+                  ),
+                  const SizedBox(height: 24),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Or use another network',
+                      style: TypeScale.heading.copyWith(
+                        color: tokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (last.isNotEmpty && _saved!.nick.isNotEmpty) ...[
                     Card(
                       color: Color.alphaBlend(
@@ -738,6 +785,98 @@ class _NetworkCard extends StatelessWidget {
           ],
         ),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// IRCage's own network, first on the welcome screen: create an account or
+/// sign in, or continue with the saved account.
+class _IrcageCard extends StatelessWidget {
+  const _IrcageCard({
+    required this.account,
+    required this.session,
+    required this.onContinue,
+    required this.onCreate,
+    required this.onSignIn,
+  });
+
+  /// The saved account name, or null when not signed in on this device.
+  final String? account;
+  final NetworkSession? session;
+  final VoidCallback onContinue;
+  final VoidCallback onCreate;
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final open =
+        session != null && session!.status != IrcConnectionStatus.disconnected;
+    return Card(
+      elevation: 0,
+      color: Color.alphaBlend(tokens.accentSoft, tokens.surface),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radius(Radii.card)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.cloud_done_outlined, color: tokens.onAccentSoft),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Chat on IRCage',
+                      style: TypeScale.heading.copyWith(
+                        color: tokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                if (open) const Chip(label: Text('Connected')),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Our own network, with a free account. You stay in your rooms '
+              'and your messages wait for you, even while the app is closed.',
+              style: TypeScale.body.copyWith(color: tokens.textMuted),
+            ),
+            const SizedBox(height: 12),
+            if (account case final name?)
+              FilledButton.icon(
+                icon: const Icon(Icons.login),
+                label: Text(open ? 'Go to IRCage' : 'Continue as $name'),
+                onPressed: onContinue,
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: onCreate,
+                    child: const Text('Create account'),
+                  ),
+                  OutlinedButton(
+                    // Readable on the tinted card (the accent isn't, quite).
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: tokens.onAccentSoft,
+                      side: BorderSide(color: tokens.onAccentSoft),
+                    ),
+                    onPressed: onSignIn,
+                    child: const Text('Sign in'),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
