@@ -18,6 +18,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Ergo keeps its lock file with its data (the service may only write
   there; the first install stopped on this), the test server has the same
   restriction, and running `install.sh` again reuses earlier answers.
+  The email sender is a bare address (`noreply@ircage.com`); with a
+  display name, Ergo couldn't send verification emails.
 - **Usage numbers without tracking.** The call server counts calls
   started and answered each day, voice and video apart (totals only), and
   `server/picture-host/check-stats.sh` shows the last 30 days. The website
