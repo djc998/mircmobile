@@ -106,6 +106,22 @@ async function join(e, id) {
   return { res, server: e.rooms.get(id).ctx.sockets.at(-1) };
 }
 
+test('starting and answering a call are counted', async () => {
+  const counted = [];
+  const STATS = {
+    idFromName: (n) => n,
+    get: () => ({ fetch: async (r) => (counted.push((await r.json()).field), new Response('ok')) }),
+  };
+  const e = env({ STATS });
+  const { body } = await startCall(e, true);
+  assert.deepEqual(counted, ['videoStarted']);
+  // The room sees its own env; give it the same counter.
+  e.rooms.get(body.id).room.env = { STATS };
+  await join(e, body.id);
+  await join(e, body.id);
+  assert.deepEqual(counted, ['videoStarted', 'videoAnswered']);
+});
+
 test('starting a call returns a link and rings for ten minutes', async () => {
   const e = env();
   const { res, body } = await startCall(e, true, 1000);

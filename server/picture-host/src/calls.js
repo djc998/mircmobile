@@ -16,6 +16,8 @@
 // caller, who connects first, and whoever opens the link next. A call nobody
 // answers ends after RING_MS. Once a call ends, its link stops working.
 
+import { countCall } from './stats.js';
+
 export const RING_MS = 10 * 60 * 1000;
 const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const MAX_SIGNAL_BYTES = 64 * 1024;
@@ -68,6 +70,7 @@ async function createCall(request, env, url, now) {
     }),
   );
   if (!res.ok) return json({ error: 'Could not start the call' }, 500);
+  await countCall(env, { video, now });
   const expiresAt = now + RING_MS;
   const link = `${url.origin}/c/${id}${video ? '#video' : '#voice'}`;
   return json({ id, url: link, expiresAt }, 201);
@@ -142,6 +145,7 @@ export class CallRoom {
       // Ringing is over; the call now lasts as long as both stay connected.
       await this.ctx.storage.deleteAlarm();
       this.send('caller', { type: 'joined' });
+      await countCall(this.env, { video: call.video, answered: true });
     }
     server.send(JSON.stringify({ type: 'hello', role, video: call.video }));
     return new Response(null, { status: 101, webSocket: client });

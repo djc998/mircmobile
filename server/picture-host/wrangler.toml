@@ -33,6 +33,16 @@ class_name = "CallRoom"
 tag = "v1"
 new_sqlite_classes = ["CallRoom"]
 
+# Daily counts of calls started and answered, voice and video (see
+# src/stats.js). Numbers only.
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "CallStats"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CallStats"]
+
 # At most 10 new calls a minute from one address.
 [[ratelimits]]
 name = "CALL_LIMIT"

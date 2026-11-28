@@ -81,6 +81,25 @@ The app's terms promise reports are reviewed **within 24 hours** (Apple
 asks for this), so check this list at least daily. Redeploy the Worker
 (`npx wrangler deploy`) to accept message reports.
 
+## Call statistics
+
+```sh
+./check-stats.sh            # calls started and answered per day, last 30 days
+./check-stats.sh --json     # the raw JSON
+```
+
+Same admin token as the reports; the endpoint is `GET /admin/stats`. The
+`CallStats` Durable Object (`src/stats.js`) keeps one row of four numbers
+per day: voice calls started and answered, video calls started and
+answered. Nothing else: no IP addresses, call links or nicknames.
+"Answered" means the other person opened the call. Counting starts when
+this version is deployed (`npx wrangler deploy` creates the object).
+
+For downloads: GitHub counts Mac, Windows and Linux downloads (see
+`gh api repos/djc998/mircmobile/releases --jq '.[] | .tag_name, (.assets[] | "  \(.name): \(.download_count)")'`),
+App Store Connect → Analytics counts iPhone and iPad downloads, and the
+Play Console's Statistics counts Android installs.
+
 ## Test
 
 ```sh
