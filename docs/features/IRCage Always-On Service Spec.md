@@ -63,7 +63,7 @@ One Google Cloud e2-micro VM (free tier) runs Ergo, the push relay and a small d
 - `accounts.multiclient.enabled: true` so a user's phone, tablet and Mac share one identity.
 - `accounts.multiclient.always-on: opt-out` so every account starts out always-on.
 - `accounts.multiclient.always-on-expiration: 90d` as a backstop for Plus accounts that stop using the app. The free-plan time limit is enforced by the tier-sync service below, because Ergo's expiration setting applies to everyone.
-- `history.enabled: true` with `history.persistent` backed by MySQL/MariaDB, retention 365 days for everyone (the app limits what free users see).
+- `history.enabled: true` with `history.persistent` in SQLite (not MySQL/MariaDB: it saves a few hundred MB on a 1 GB server), retention 365 days for everyone (the app limits what free users see).
 - `webpush.enabled: true`, subscription expiration 14 days (renewed whenever the app reconnects).
 - Flood limits on, IP cloaking on, and a connection limit per IP to slow down abuse.
 
@@ -71,12 +71,12 @@ One Google Cloud e2-micro VM (free tier) runs Ergo, the push relay and a small d
 
 - Small service on the same VM, in the same codebase as the push relay.
 - Receives RevenueCat webhooks (purchase, renewal, cancellation, expiration) and stores each account's plan. The RevenueCat user id is the IRC account name.
-- Connects to Ergo as an operator bot.
-- Every 15 minutes: for each free account with no connected device for longer than the free window, it turns always-on off (operator command `NickServ SAUSET <account> always-on false`).
+- Connects to Ergo as an operator bot (on 127.0.0.1), and uses Ergo's HTTP API (also local only).
+- Every 15 minutes: for each free account with no connected device for longer than the free window, it turns always-on off and takes the account offline. Checked in M1 (see [docs/server.md](../server.md)): `NickServ SASET <account> always-on false` (or API `/v1/ns/saset`) only changes the setting; `NickServ CLIENTS LOGOUT <account> all` then actually takes the away account out of its rooms. The second step has no API equivalent, hence the operator connection.
 - 4 hours before the window ends, it asks the relay to send one warning push: "You'll go offline in 4 hours. Stay online with Plus." At most once a week per user.
 - When a free user opens the app, the app calls the service, which turns always-on back on and restarts the clock.
 - Plus accounts keep always-on with no daily limit. If Plus lapses, the account drops to the free rules at the next check.
-- To verify in M1: the exact Ergo operator commands for reading an account's last-seen time and changing another user's always-on setting.
+- Ergo can't report when an account was last connected, so the service records it itself from the app's calls when it opens.
 
 **Adjustable free window**
 
@@ -86,7 +86,7 @@ One Google Cloud e2-micro VM (free tier) runs Ergo, the push relay and a small d
 - The app reads its own plan, window and group from the service (`GET /v1/me`), so every screen, warning and paywall shows the right number. It also records the group in Firebase Analytics so results can be compared.
 - Before shortening the window for existing users, show an in-app notice 2 weeks ahead.
 
-**Setup deliverable:** one copy-paste install script that installs Ergo, MariaDB, certbot and the push relay, writes the config, and starts everything as systemd services.
+**Setup deliverable:** one install script (`server/irc/install.sh`, see [docs/server.md](../server.md)) that installs Ergo, certbot, the firewall, swap, backups and alerts, writes the config, and starts everything as systemd services. The push relay and tier-sync service join it in M3 and M5.
 
 ## Accounts and onboarding
 
@@ -98,7 +98,7 @@ A new user is chatting in under a minute with two fields: nickname and password.
 2. Pick a nickname: the app checks availability live and suggests alternatives if taken.
 3. Set a password and enter an email address (required).
 4. Accept the terms and community rules (required for the App Store).
-5. The app registers the account with IRCv3 `draft/account-registration`, falling back to `NickServ REGISTER`, then asks for the code from the verification email and sends it (`VERIFY`).
+5. The app registers the account with IRCv3 `draft/account-registration` before connecting (`REGISTER`; `NickServ REGISTER` can't be a fallback, since the server refuses connections without an account), then asks for the code from the verification email and sends it (`VERIFY`).
 6. The app saves credentials in `flutter_secure_storage` and logs in with SASL PLAIN on every connection after that.
 7. Auto-join a starter channel (for example `#ircage` and `#help`) and show the room finder.
 
@@ -316,7 +316,9 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 - [ ] Create Google Cloud account and e2-micro VM; reserve static IP
 - [ ] Cloudflare DNS for irc.ircage.com (DNS only) and push.ircage.com
-- [ ] Run install script: Ergo, MariaDB, certbot, firewall, backups, memory/disk/traffic alerts
+- [x] Install script and Ergo config: Ergo, SQLite history, certbot, firewall, swap, backups, memory/disk/traffic alerts (`server/irc/`)
+- [x] Local Ergo with the same config, and integration tests in CI (sign-up, SASL, always-on, history, several devices, taking an account offline)
+- [ ] Run the install script on the VM
 - [ ] Email sender (Resend or Amazon SES) with ircage.com verified; Ergo's verification emails arrive
 - [ ] Verify always-on, history and multiclient with a desktop IRC client
 

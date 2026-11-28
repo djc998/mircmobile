@@ -1,0 +1,4 @@
+tags:
+  # Integration tests against a real Ergo (tool/ergo_test_server.sh); they
+  # skip themselves unless IRCAGE_ERGO_PORT is set.
+  ergo: {}

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Nightly copy of the IRC server's data (accounts, channels and history),
+# kept for 7 days in /var/backups/ergo. Installed by install.sh with a cron
+# entry. The Google Cloud disk snapshot (docs/server.md) is the second copy.
+set -euo pipefail
+DEST=/var/backups/ergo
+STAMP=$(date -u +%Y-%m-%d)
+mkdir -p "$DEST"
+# History: SQLite's own online backup, safe while Ergo runs.
+sqlite3 /var/lib/ergo/history.db ".backup '$DEST/history-$STAMP.db'"
+# Accounts and channels: Ergo's datastore is append-only, so a copy is fine.
+cp /var/lib/ergo/ircd.db "$DEST/ircd-$STAMP.db"
+gzip -f "$DEST/history-$STAMP.db" "$DEST/ircd-$STAMP.db"
+find "$DEST" -name '*.gz' -mtime +7 -delete

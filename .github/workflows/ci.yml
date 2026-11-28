@@ -19,6 +19,34 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  # IRCage's own network: the real Ergo with server/irc/ircd.yaml, and the
+  # tests in test/integration against it.
+  irc-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Start Ergo
+        run: |
+          tool/ergo_test_server.sh > ergo.log 2>&1 &
+          for i in $(seq 60); do
+            (echo > /dev/tcp/127.0.0.1/16667) 2>/dev/null && exit 0
+            sleep 1
+          done
+          cat ergo.log
+          exit 1
+      - run: flutter test test/integration
+        env:
+          IRCAGE_ERGO_PORT: 16667
+      - if: failure()
+        run: cat ergo.log
+      - name: Install script syntax
+        run: for f in server/irc/install.sh server/irc/ircage-backup server/irc/ircage-alerts tool/ergo_test_server.sh; do bash -n "$f"; done
+
   picture-host:
     runs-on: ubuntu-latest
     steps:

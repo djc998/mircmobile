@@ -1,0 +1,39 @@
+#!/bin/bash
+# Emails a warning when the IRC server needs attention: Ergo stopped, memory
+# or disk over 80%, or this month's outbound traffic past 800 MB (Google's
+# free tier includes about 1 GB a month; more is billed). Each warning is
+# sent at most once a day. Runs every 15 minutes from cron (install.sh).
+# Settings come from /etc/ircage/alerts.env.
+set -euo pipefail
+. /etc/ircage/alerts.env
+STATE=/var/lib/ircage-alerts
+mkdir -p "$STATE"
+
+warn() { # key, message
+  local mark="$STATE/$1-$(date -u +%Y-%m-%d)"
+  [ -e "$mark" ] && return 0
+  touch "$mark"
+  find "$STATE" -type f -mtime +2 -delete
+  printf 'From: IRCage server <%s>\r\nTo: %s\r\nSubject: [irc.ircage.com] %s\r\n\r\n%s\r\n' \
+    "$ALERT_FROM" "$ALERT_TO" "$2" "$2" |
+    curl -fsS --ssl-reqd "smtps://$SMTP_HOST:465" \
+      --user "$SMTP_USERNAME:$SMTP_PASSWORD" \
+      --mail-from "$ALERT_FROM" --mail-rcpt "$ALERT_TO" --upload-file - ||
+    rm -f "$mark"
+}
+
+systemctl is-active --quiet ergo || warn ergo "Ergo is not running (systemctl status ergo)."
+
+mem=$(free | awk '/^Mem:/ { printf "%d", ($2 - $7) * 100 / $2 }')
+[ "$mem" -ge 80 ] && warn memory "Memory is ${mem}% used. Time to plan the move to a bigger server (docs/server.md)."
+
+disk=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+[ "$disk" -ge 80 ] && warn disk "The disk is ${disk}% full."
+
+if command -v vnstat >/dev/null; then
+  # This month's sent bytes on the main interface.
+  sent=$(vnstat --oneline b 2>/dev/null | awk -F';' '{ print $10 }')
+  if [ -n "$sent" ] && [ "$sent" -ge $((800 * 1000 * 1000)) ]; then
+    warn traffic "Outbound traffic this month is $((sent / 1000000)) MB. Google's free tier covers about 1 GB; more is billed."
+  fi
+fi

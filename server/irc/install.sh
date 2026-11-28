@@ -1,0 +1,205 @@
+#!/bin/bash
+# Sets up IRCage's IRC network (Ergo) on a fresh Debian 12 server, such as
+# the Google Cloud e2-micro in docs/server.md. Run it as root from this
+# folder, after copying the folder to the server:
+#
+#   sudo ./install.sh
+#
+# It asks for anything it needs (or reads it from the environment, see
+# below), and can be run again: it updates Ergo and the config, keeping the
+# data, the operator password and the API token.
+#
+# What it does:
+#   - adds 1 GB of swap (the e2-micro has 1 GB of memory)
+#   - installs Ergo $ERGO_VERSION (checksum checked) in /opt/ergo, data in
+#     /var/lib/ergo, as the systemd service `ergo`
+#   - gets a Let's Encrypt certificate for $DOMAIN (renewed automatically;
+#     Ergo reloads it)
+#   - firewall: SSH, 80 (certificate renewals), 443 (push relay, later), 6697
+#   - nightly backups (7 days kept) and email alerts for memory, disk,
+#     traffic and Ergo stopping
+#
+# Settings (environment variables; asked for when missing):
+#   DOMAIN            irc.ircage.com
+#   LE_EMAIL          address for Let's Encrypt expiry notices
+#   SMTP_HOST         smtp.resend.com, or email-smtp.<region>.amazonaws.com
+#   SMTP_USERNAME     resend (Resend), or the SES SMTP user name
+#   SMTP_PASSWORD     the API key (Resend) or SES SMTP password
+#   ALERT_TO          where alerts go (your own address)
+#   OPER_PASSWORD     password for /OPER admin (only asked the first time)
+#   SSH_FROM          optional: only allow SSH from this address or range
+set -euo pipefail
+
+ERGO_VERSION=2.19.1
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run this as root: sudo $0" >&2
+  exit 1
+fi
+. /etc/os-release
+if [ "${ID:-}" != debian ]; then
+  echo "This script is for Debian (found ${PRETTY_NAME:-unknown})." >&2
+  exit 1
+fi
+
+ask() { # variable, prompt, [secret]
+  local name=$1 prompt=$2 value="${!1:-}"
+  while [ -z "$value" ]; do
+    if [ "${3:-}" = secret ]; then
+      read -r -s -p "$prompt: " value
+      echo
+    else
+      read -r -p "$prompt: " value
+    fi
+  done
+  printf -v "$name" '%s' "$value"
+}
+
+DOMAIN="${DOMAIN:-irc.ircage.com}"
+ask LE_EMAIL "Email for Let's Encrypt notices"
+ask SMTP_HOST "SMTP server (smtp.resend.com or your SES endpoint)"
+ask SMTP_USERNAME "SMTP user name (resend, for Resend)"
+ask SMTP_PASSWORD "SMTP password or API key" secret
+ask ALERT_TO "Send server alerts to"
+# The operator password hash and API token are made once and kept here.
+SECRETS=/etc/ircage/ergo-secrets.env
+FIRST_INSTALL=false
+[ -f "$SECRETS" ] || FIRST_INSTALL=true
+if $FIRST_INSTALL; then
+  ask OPER_PASSWORD "Choose the IRC operator password (for /OPER admin)" secret
+fi
+
+echo "== Packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+apt-get install -y -q curl ca-certificates certbot sqlite3 ufw vnstat \
+  unattended-upgrades cron python3
+
+echo "== Swap (1 GB)"
+if ! swapon --show | grep -q /swapfile; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+
+echo "== Ergo $ERGO_VERSION"
+id ergo >/dev/null 2>&1 || useradd --system --home /var/lib/ergo --shell /usr/sbin/nologin ergo
+install -d -o ergo -g ergo -m 750 /var/lib/ergo
+install -d -m 755 /opt/ergo /opt/ergo/tls
+case "$(uname -m)" in
+  x86_64) ARCH=linux-x86_64 ;;
+  aarch64) ARCH=linux-arm64 ;;
+  *) echo "No Ergo build for $(uname -m)" >&2; exit 1 ;;
+esac
+NAME="ergo-$ERGO_VERSION-$ARCH"
+TMP=$(mktemp -d)
+BASE="https://github.com/ergochat/ergo/releases/download/v$ERGO_VERSION"
+curl -fsSL -o "$TMP/$NAME.tar.gz" "$BASE/$NAME.tar.gz"
+curl -fsSL -o "$TMP/checksums.txt" "$BASE/ergo-$ERGO_VERSION-checksums.txt"
+(cd "$TMP" && grep " $NAME.tar.gz\$" checksums.txt | sha256sum -c -)
+tar -xzf "$TMP/$NAME.tar.gz" -C "$TMP"
+install -m 755 "$TMP/$NAME/ergo" /opt/ergo/ergo
+rm -rf /opt/ergo/languages
+cp -r "$TMP/$NAME/languages" /opt/ergo/languages
+rm -rf "$TMP"
+
+echo "== Config"
+install -d -m 700 /etc/ircage
+if $FIRST_INSTALL; then
+  OPER_HASH=$(printf '%s\n%s\n' "$OPER_PASSWORD" "$OPER_PASSWORD" |
+    /opt/ergo/ergo genpasswd --quiet 2>/dev/null | tail -1)
+  API_TOKEN=$(/opt/ergo/ergo gentoken)
+  printf 'OPER_HASH=%q\nAPI_TOKEN=%q\n' "$OPER_HASH" "$API_TOKEN" >"$SECRETS"
+  chmod 600 "$SECRETS"
+fi
+. "$SECRETS"
+# Fill in the @...@ values (passed through the environment, so any
+# characters are safe) and the domain.
+OPER_HASH="$OPER_HASH" API_TOKEN="$API_TOKEN" SMTP_HOST="$SMTP_HOST" \
+  SMTP_USERNAME="$SMTP_USERNAME" SMTP_PASSWORD="$SMTP_PASSWORD" DOMAIN="$DOMAIN" \
+  python3 - "$HERE/ircd.yaml" /opt/ergo/ircd.yaml <<'PY'
+import os, sys
+s = open(sys.argv[1]).read()
+names = {"@OPER_PASSWORD_HASH@": "OPER_HASH", "@API_TOKEN@": "API_TOKEN",
+         "@SMTP_HOST@": "SMTP_HOST", "@SMTP_USERNAME@": "SMTP_USERNAME",
+         "@SMTP_PASSWORD@": "SMTP_PASSWORD"}
+for placeholder, name in names.items():
+    value = os.environ.get(name, "")
+    if not value:
+        sys.exit(f"Missing a value for {placeholder}")
+    # Every placeholder sits inside "double quotes" in the YAML.
+    s = s.replace(placeholder, value.replace("\\", "\\\\").replace('"', '\\"'))
+s = s.replace("irc.ircage.com", os.environ["DOMAIN"])
+open(sys.argv[2], "w").write(s)
+PY
+cp "$HERE/ircd.motd" /opt/ergo/ircd.motd
+chown root:ergo /opt/ergo/ircd.yaml
+chmod 640 /opt/ergo/ircd.yaml
+
+echo "== Firewall"
+ufw --force reset >/dev/null
+ufw default deny incoming >/dev/null
+ufw default allow outgoing >/dev/null
+if [ -n "${SSH_FROM:-}" ]; then
+  ufw allow from "$SSH_FROM" to any port 22 proto tcp >/dev/null
+else
+  ufw allow 22/tcp >/dev/null
+fi
+ufw allow 80/tcp >/dev/null
+ufw allow 443/tcp >/dev/null
+ufw allow 6697/tcp >/dev/null
+ufw --force enable >/dev/null
+
+echo "== Certificate for $DOMAIN"
+HOOK=/etc/letsencrypt/renewal-hooks/deploy/ergo.sh
+mkdir -p "$(dirname "$HOOK")"
+cat >"$HOOK" <<HOOKEOF
+#!/bin/sh
+# Copies the renewed certificate where Ergo reads it, then reloads Ergo.
+install -m 640 -o root -g ergo /etc/letsencrypt/live/$DOMAIN/fullchain.pem /opt/ergo/tls/fullchain.pem
+install -m 640 -o root -g ergo /etc/letsencrypt/live/$DOMAIN/privkey.pem /opt/ergo/tls/privkey.pem
+systemctl reload ergo 2>/dev/null || true
+HOOKEOF
+chmod 755 "$HOOK"
+if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
+  certbot certonly --standalone --non-interactive --agree-tos \
+    -m "$LE_EMAIL" -d "$DOMAIN"
+fi
+RENEWED_DOMAINS="$DOMAIN" "$HOOK"
+
+echo "== Service"
+cp "$HERE/ergo.service" /etc/systemd/system/ergo.service
+systemctl daemon-reload
+if [ ! -f /var/lib/ergo/ircd.db ]; then
+  (cd /opt/ergo && runuser -u ergo -- /opt/ergo/ergo initdb --conf /opt/ergo/ircd.yaml --quiet)
+fi
+systemctl enable ergo >/dev/null
+systemctl restart ergo
+
+echo "== Backups and alerts"
+install -m 755 "$HERE/ircage-backup" /usr/local/bin/ircage-backup
+install -m 755 "$HERE/ircage-alerts" /usr/local/bin/ircage-alerts
+printf 'SMTP_HOST=%q\nSMTP_USERNAME=%q\nSMTP_PASSWORD=%q\nALERT_FROM=%q\nALERT_TO=%q\n' \
+  "$SMTP_HOST" "$SMTP_USERNAME" "$SMTP_PASSWORD" "noreply@${DOMAIN#*.}" "$ALERT_TO" \
+  >/etc/ircage/alerts.env
+chmod 600 /etc/ircage/alerts.env
+cat >/etc/cron.d/ircage <<'CRONEOF'
+# IRCage server: nightly backup, alerts every 15 minutes.
+30 3 * * * root /usr/local/bin/ircage-backup
+*/15 * * * * root /usr/local/bin/ircage-alerts
+CRONEOF
+systemctl enable --now vnstat >/dev/null
+
+sleep 2
+if systemctl is-active --quiet ergo; then
+  echo
+  echo "Done. $DOMAIN is running Ergo $ERGO_VERSION on port 6697."
+  $FIRST_INSTALL && echo "Operator login: /OPER admin <the password you chose>"
+  echo "Logs: journalctl -u ergo -f"
+else
+  echo "Ergo didn't start; see: journalctl -u ergo -n 50" >&2
+  exit 1
+fi
