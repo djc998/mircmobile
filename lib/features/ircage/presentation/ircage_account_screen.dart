@@ -198,7 +198,9 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
         }),
       ),
       body: SafeArea(
-        child: Center(
+        // Top of the screen, centred across on wide ones.
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(

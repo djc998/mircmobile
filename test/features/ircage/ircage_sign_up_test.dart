@@ -68,6 +68,9 @@ void main() {
     expect(find.text('Chat on IRCage'), findsOneWidget);
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
+    // The form starts at the top, not in the middle of a tall screen.
+    final tabs = find.byWidgetPredicate((w) => w is SegmentedButton);
+    expect(tester.getTopLeft(tabs).dy, lessThan(250));
 
     // Checked before anything is sent.
     await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
