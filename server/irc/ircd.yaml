@@ -433,7 +433,9 @@ accounts:
         # install script fills in the @SMTP_...@ values.
         email-verification:
             enabled: true
-            sender: "IRCage <noreply@ircage.com>"
+            # A bare address: Ergo also uses it as the SMTP envelope sender
+            # (MAIL FROM) and in the Message-ID, where "Name <addr>" fails.
+            sender: "noreply@ircage.com"
             require-tls: true
             helo-domain: "irc.ircage.com"
             mta:
