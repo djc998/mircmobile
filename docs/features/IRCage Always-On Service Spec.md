@@ -336,7 +336,7 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 **M3 — Push notifications**
 
-- [ ] Push relay service (register, receive, decrypt, send via FCM)
+- [x] Push relay service (register, receive, decrypt, send via FCM): `server/push-relay`, [docs/push.md](../push.md); checked against Ergo's own Web Push library
 - [ ] Firebase setup for iOS (APNs key) and Android
 - [ ] `WEBPUSH REGISTER` on every connect; notification tap opens the right chat
 - [ ] Mute, quiet hours, highlight words

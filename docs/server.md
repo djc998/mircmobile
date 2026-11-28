@@ -13,6 +13,7 @@ Everything is in `server/irc/`:
 | `ergo.service` | The systemd service. |
 | `ircage-backup` | Nightly backup, 7 days kept. |
 | `ircage-alerts` | Email alerts every 15 minutes: Ergo stopped, memory or disk over 80%, traffic past 800 MB this month. |
+| `../push-relay/` | The push relay on push.ircage.com, installed by the same script ([push.md](push.md)). |
 
 ## The settings that matter
 
