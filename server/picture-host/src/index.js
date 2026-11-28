@@ -26,16 +26,20 @@
 //                           Records the report as text only (no key, no copy
 //                           of the picture is kept).
 //   GET  /admin/reports     reports list (Authorization: Bearer ADMIN_TOKEN)
+//   GET  /admin/stats       calls started and answered per day, voice and
+//                           video, last 30 days (same token; see stats.js)
 //   POST /call, /c/<id>...  voice and video calls, see calls.js
 //
 // Expired pictures are refused on read and removed by the cron below, which
 // runs every 15 minutes. An R2 lifecycle rule (see README) is the backstop.
 
 import { callRoute } from './calls.js';
+import { readStats } from './stats.js';
 import { DEFAULT_EXPIRY, EXPIRY_CHOICES, MAX_BYTES, MAX_FILE_BYTES } from './limits.js';
 
 // The Durable Object class must be exported from the Worker's entry module.
 export { CallRoom } from './calls.js';
+export { CallStats } from './stats.js';
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
@@ -202,6 +206,11 @@ async function admin(request, env, path) {
     }
     reports.sort((a, b) => (a.reportedAt < b.reportedAt ? 1 : -1));
     return json({ reports });
+  }
+  if (path === '/admin/stats') {
+    const stats = await readStats(env);
+    if (!stats) return json({ error: 'Statistics are not set up' }, 503);
+    return json(stats);
   }
   return json({ error: 'Not found' }, 404);
 }

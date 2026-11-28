@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Usage numbers without tracking.** The call server counts calls
+  started and answered each day, voice and video apart (totals only), and
+  `server/picture-host/check-stats.sh` shows the last 30 days. The website
+  counts page views with Cloudflare Web Analytics (no cookies). The privacy
+  policy describes both; the app itself still has no analytics.
 - **Coming back to the app reconnects fast.** Every network is checked as
   soon as the app is back in the foreground: a dropped connection (iOS
   drops them within seconds of leaving the app) reconnects at once instead
