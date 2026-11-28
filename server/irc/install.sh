@@ -57,7 +57,16 @@ ask() { # variable, prompt, [secret]
 }
 
 DOMAIN="${DOMAIN:-irc.ircage.com}"
-ask LE_EMAIL "Email for Let's Encrypt notices"
+# Running again: reuse the answers from last time (the environment wins).
+if [ -f /etc/ircage/alerts.env ]; then
+  saved() { (. /etc/ircage/alerts.env && printf '%s' "${!1:-}"); }
+  SMTP_HOST="${SMTP_HOST:-$(saved SMTP_HOST)}"
+  SMTP_USERNAME="${SMTP_USERNAME:-$(saved SMTP_USERNAME)}"
+  SMTP_PASSWORD="${SMTP_PASSWORD:-$(saved SMTP_PASSWORD)}"
+  ALERT_TO="${ALERT_TO:-$(saved ALERT_TO)}"
+fi
+# Only needed for the first certificate.
+[ -d "/etc/letsencrypt/live/$DOMAIN" ] || ask LE_EMAIL "Email for Let's Encrypt notices"
 ask SMTP_HOST "SMTP server (smtp.resend.com or your SES endpoint)"
 ask SMTP_USERNAME "SMTP user name (resend, for Resend)"
 ask SMTP_PASSWORD "SMTP password or API key" secret
