@@ -54,6 +54,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the user's IRC chat connection open while the app is in the background, so they keep receiving messages. Only runs when the user turns it on in Settings and shows an ongoing notification." />
         </service>
+        <!-- Push notifications (docs/push.md): the same icon and channel as
+             the app's own message notifications. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_notify" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="messages" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

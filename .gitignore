@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase settings (docs/push.md): kept out of this public repository.
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
+/assets/firebase/firebase.json

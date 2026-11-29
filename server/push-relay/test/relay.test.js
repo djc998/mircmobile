@@ -90,6 +90,11 @@ test('lines that show nothing are accepted without a push', async () => {
   const res = await pushTo(handle, endpoint, keys, ':sam!u@h PRIVMSG djc998 :\x01VERSION\x01');
   assert.equal(res.status, 201);
   assert.equal(sent.length, 0);
+  // Ergo's test push when a phone registers: accepted, or Ergo refuses
+  // the registration ("Test push message failed to send").
+  const ping = await pushTo(handle, endpoint, keys, 'PING webpush');
+  assert.equal(ping.status, 201);
+  assert.equal(sent.length, 0);
 });
 
 test('registration is limited per address', async () => {

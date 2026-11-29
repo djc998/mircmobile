@@ -172,10 +172,17 @@ Matches the privacy policy and the iOS privacy manifest.
 | Photos and videos → Photos | Yes | No | Yes | App functionality |
 | Files and docs | Yes | No | Yes | App functionality |
 | App activity → Other user-generated content (reports) | Yes | No | Yes | App functionality |
+| Personal info → Email address (IRCage account) | Yes | No | Yes | App functionality, account management |
+| Personal info → User IDs (IRCage account name) | Yes | No | Yes | App functionality, account management |
+| Messages → Other in-app messages (IRCage keeps them; push carries them through Firebase) | Yes | No | Yes | App functionality |
+| Device or other IDs (push token) | Yes | No | Yes | App functionality |
 
-Not collected: location, personal info, contacts, messages (IRC messages
-go to the IRC networks, not to us), app info and performance, device or
-other IDs, financial info, health, web browsing, audio. Calls are
+Firebase Cloud Messaging only delivers IRCage's notifications for us (a
+service provider), so it isn't "shared".
+
+Not collected: location, contacts, messages on other networks (they go
+to those networks, not to us), app info and performance, financial info,
+health, web browsing, audio. Calls are
 peer-to-peer (or through an encrypted relay) and aren't stored.
 
 Photos and files are encrypted on the device before upload, so we can't

@@ -100,7 +100,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         subtitle: const Text(
                           'Get a notification when someone writes to you or '
                           'says your nickname while the app is in the '
-                          'background. Muted rooms stay quiet.',
+                          'background, and on IRCage while it is closed. '
+                          'Muted rooms stay quiet while the app is open.',
                         ),
                         value: notify.messages,
                         onChanged: (v) =>

@@ -37,7 +37,17 @@
   <p>IRCage is an app for IRC (Internet Relay Chat) on iPhone, iPad, Android, Mac, Windows and Linux. "We" means the people who make IRCage. You can reach us at <a href="mailto:support@ircage.com">support@ircage.com</a>.</p>
 
   <h2>IRC networks</h2>
-  <p>IRC is run by independent networks such as Libera.Chat and OFTC, not by us. When you connect, the app talks directly to the network you picked. That network sees your IP address, nickname, username and real name (if you set one), and everything you send there. Messages in rooms are public to everyone in the room, and networks have their own privacy policies and rules. We can't see, store or delete what you write on IRC.</p>
+  <p>Most IRC networks are run by independent groups such as Libera.Chat and OFTC, not by us (IRCage's own network is below). When you connect, the app talks directly to the network you picked. That network sees your IP address, nickname, username and real name (if you set one), and everything you send there. Messages in rooms are public to everyone in the room, and networks have their own privacy policies and rules. We can't see, store or delete what you write on those networks.</p>
+
+  <h2>The IRCage network</h2>
+  <p>IRCage also runs its own IRC network, irc.ircage.com, which is optional. If you create an account there, we run the server, so this part is different from other networks:</p>
+  <ul>
+    <li><strong>Your account:</strong> its name, your email address (to confirm the account, and to help you get back in if you forget the password) and a scrambled form of your password. We send email through Resend; we don't use your address for anything else.</li>
+    <li><strong>Messages:</strong> the server keeps messages for up to a year, so you can catch up on what you missed and keep your history across devices. Messages in rooms are seen by everyone in the room. The server also sees your IP address while you're connected.</li>
+    <li><strong>Staying online:</strong> your account stays in its rooms when the app is closed, unless you turn that off; accounts unused for 90 days go offline.</li>
+    <li><strong>Push notifications:</strong> when you're away and someone sends you a private message or mentions your name, the server sends it to our push service (push.ircage.com), which turns it into a notification and sends it to your phone through Google's Firebase Cloud Messaging and, on iPhone and iPad, Apple's push service. The notification's text (the sender, the room and the message) passes through these services, as with any chat app's notifications. Our push service keeps your device's push token and never stores or logs the messages; it forgets devices not used for 60 days. Turn this off in Settings → Notifications → Private messages and mentions, or in your phone's settings.</li>
+  </ul>
+  <p>To delete your account and its messages, email support@ircage.com from the account's address.</p>
 
   <h2>What stays on your device</h2>
   <ul>
@@ -78,12 +88,13 @@
     <li><strong>Camera and microphone:</strong> for photos you take and for calls.</li>
     <li><strong>Photos:</strong> to choose a photo to send.</li>
     <li><strong>Local network:</strong> for direct (DCC) file transfers on the same Wi-Fi.</li>
+    <li><strong>Notifications:</strong> for private messages and mentions, from the app while it's open in the background, and from IRCage's push service when it's closed.</li>
   </ul>
   <p>The app uses them only when you use those features.</p>
 
   <h2>What we don't do</h2>
   <ul>
-    <li>No analytics or tracking in the app, and no advertising.</li>
+    <li>No analytics or tracking in the app, and no advertising. (Firebase is used only to deliver IRCage's push notifications, with its analytics off.)</li>
     <li>We don't sell or share your information.</li>
   </ul>
 
