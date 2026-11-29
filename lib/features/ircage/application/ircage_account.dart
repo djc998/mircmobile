@@ -91,6 +91,23 @@ IrcConnectionConfig ircageConfig(
   );
 }
 
+/// Signs out of IRCage on this device: no more push notifications here,
+/// the connection and its chats close, and the name and password are
+/// forgotten. The account, its rooms and its messages stay on IRCage.
+Future<void> signOutIrcage(WidgetRef ref) async {
+  final controller = ref.read(chatControllerProvider.notifier);
+  final id = ircageNetwork.host.toLowerCase();
+  await controller.stopPush(id);
+  if (ref.read(chatControllerProvider).networks.containsKey(id)) {
+    await controller.removeNetwork(id);
+  } else {
+    await ref
+        .read(savedConnectionRepositoryProvider)
+        .removeNetwork(ircageNetwork.host);
+  }
+  await ref.read(ircageAccountRepositoryProvider).forget();
+}
+
 /// Saves [c] and connects to IRCage (or switches to it, when it's open).
 /// IRCage is added to the networks "Continue" reopens next time.
 Future<void> openIrcage(WidgetRef ref, IrcageCredentials c) async {

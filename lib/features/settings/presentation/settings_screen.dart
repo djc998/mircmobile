@@ -13,6 +13,7 @@ import 'package:irc_client/features/calls/application/call_controller.dart';
 import 'package:irc_client/features/calls/presentation/call_widgets.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
+import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/notifications/application/notification_settings.dart';
 import 'package:irc_client/features/notifications/data/message_notifier.dart';
 import 'package:irc_client/features/safety/application/safety_controller.dart';
@@ -48,9 +49,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _signOutIrcage(String account) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Sign out of IRCage?',
+      message:
+          'This device stops getting notifications for $account and closes '
+          'its IRCage chats. Your account, rooms and messages stay on '
+          'IRCage; sign in again any time.',
+      confirmLabel: 'Sign out',
+      destructive: true,
+    );
+    if (!ok) return;
+    await signOutIrcage(ref);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Signed out of IRCage.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(chatControllerProvider); // for ignored people
+    final ircageAccount = ref
+        .watch(ircageAccountRepositoryProvider)
+        .accountName;
     final controller = ref.read(chatControllerProvider.notifier);
     final prefs = ref.watch(roomPrefsProvider);
     final call = ref.watch(callControllerProvider);
@@ -88,6 +111,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                 ),
+                if (ircageAccount != null)
+                  _Group(
+                    title: 'IRCage account',
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.account_circle_outlined),
+                        title: Text(ircageAccount),
+                        subtitle: const Text('Signed in on this device'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.logout),
+                        title: const Text('Sign out'),
+                        onTap: () => unawaited(_signOutIrcage(ircageAccount)),
+                      ),
+                    ],
+                  ),
                 if (notifier.supportsMessages)
                   _Group(
                     title: 'Notifications',

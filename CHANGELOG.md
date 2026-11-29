@@ -6,6 +6,24 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Forgot your IRCage password?** Reset it in the app: enter your name, get
+  a code by email, paste it (or the whole line from the email) with a new
+  password, and you're signed in. It used to say to email support.
+- **Sign out of IRCage** in Settings → IRCage account. Push notifications
+  stop on that device and the IRCage chats close; your account, rooms and
+  messages stay on IRCage.
+- **Is the name free?** Creating an IRCage account checks the name while you
+  type, instead of only when you tap Create.
+- These go through a new account service on push.ircage.com, since the
+  server lets in only signed-in accounts (`server/push-relay/src/account.js`;
+  docs/features/ircage-account.md). The privacy policy says so. The server
+  needs `install.sh` run again.
+
+### Changed
+- IRCage passwords can't contain spaces (they never worked: the password is
+  the last word of the sign-up command).
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

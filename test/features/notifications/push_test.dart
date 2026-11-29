@@ -210,6 +210,23 @@ void main() {
       expect(webpush(), isEmpty);
     });
 
+    connected('signing out stops pushes to this device', (tester) async {
+      await connect(tester);
+      unawaited(
+        container
+            .read(chatControllerProvider.notifier)
+            .stopPush('irc.ircage.com'),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(webpush().last, 'WEBPUSH UNREGISTER $_endpoint');
+      expect(seen.last, {
+        'url': 'POST https://push.ircage.com/v1/unregister',
+        'token': 'device-token-0123456789abcdef',
+      });
+    });
+
     connected('a tapped notification opens the private chat', (tester) async {
       await connect(tester);
       final controller = container.read(chatControllerProvider.notifier);

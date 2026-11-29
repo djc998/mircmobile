@@ -5,9 +5,14 @@
 //                         -> 200 {"endpoint", "keys", "p256dh", "auth"}
 //                         The app sends `WEBPUSH REGISTER <endpoint> <keys>`
 //                         to the IRC server. Same token, same subscription.
+//   POST /v1/unregister   {"token"} -> 200 {"forgotten": true|false}
+//                         Signing out: the device's subscription is
+//                         deleted, so the IRC server's next push to it
+//                         gets 404 and the server drops it too.
 //   POST /v1/push/<id>    Web Push from the IRC server (VAPID-signed,
 //                         encrypted) -> 201, or 404 when the device is gone
 //                         (the IRC server then drops the subscription)
+//   /v1/account/...       password reset and name lookup (account.js)
 //   GET  /                health check
 import crypto from 'node:crypto';
 import { decrypt, newSubscriptionKeys, verifyVapid } from './webpush.js';
@@ -17,7 +22,15 @@ const ID = /^[A-Za-z0-9_-]{22}$/;
 const MAX_BODY = 8 * 1024;
 const REGISTER_LIMIT = 30; // per address per hour
 
-export function createRelay({ store, send, publicUrl, vapidKeys, network, now = () => Date.now() }) {
+export function createRelay({
+  store,
+  send,
+  publicUrl,
+  vapidKeys,
+  network,
+  accountHelp = null,
+  now = () => Date.now(),
+}) {
   const origin = new URL(publicUrl).origin;
   const registrations = new Map(); // address -> [times]
 
@@ -62,6 +75,23 @@ export function createRelay({ store, send, publicUrl, vapidKeys, network, now = 
     });
   }
 
+  async function unregister(request, address) {
+    if (limited(address)) return json({ error: 'Too many requests' }, 429);
+    let body;
+    try {
+      body = JSON.parse(await readLimited(request));
+    } catch {
+      return json({ error: 'Expected JSON' }, 400);
+    }
+    const token = typeof body?.token === 'string' ? body.token.trim() : '';
+    if (token.length < 20 || token.length > 4096) {
+      return json({ error: 'Missing device token' }, 400);
+    }
+    const sub = store.findByToken(token);
+    if (sub) store.delete(sub.id);
+    return json({ forgotten: Boolean(sub) });
+  }
+
   async function push(request, id) {
     const sub = ID.test(id) ? store.get(id) : null;
     if (!sub) return new Response('Unknown subscription', { status: 404 });
@@ -103,6 +133,11 @@ export function createRelay({ store, send, publicUrl, vapidKeys, network, now = 
     if (request.method === 'POST' && url.pathname === '/v1/register') {
       return register(request, address);
     }
+    if (request.method === 'POST' && url.pathname === '/v1/unregister') {
+      return unregister(request, address);
+    }
+    const account = accountHelp?.(request, url, address);
+    if (account) return account;
     const m = /^\/v1\/push\/([^/]+)$/.exec(url.pathname);
     if (request.method === 'POST' && m) return push(request, m[1]);
     return json({ error: 'Not found' }, 404);

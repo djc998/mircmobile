@@ -241,6 +241,26 @@ class PushRegistrar {
     }
   }
 
+  /// Signing out: the relay forgets this device, so pushes for the
+  /// account stop here (the IRC server's next one gets 404 and it drops
+  /// the subscription). Signing in again registers a new one.
+  Future<void> forget() async {
+    _subscription = null;
+    final token = await _push.token();
+    if (token == null || token.isEmpty) return;
+    try {
+      await _client
+          .post(
+            relay.resolve('/v1/unregister'),
+            headers: {'content-type': 'application/json'},
+            body: jsonEncode({'token': token}),
+          )
+          .timeout(const Duration(seconds: 20));
+    } on Object catch (e) {
+      debugPrint('Push relay unreachable: $e');
+    }
+  }
+
   void dispose() {
     unawaited(_tokenChanges.cancel());
     unawaited(_changes.close());

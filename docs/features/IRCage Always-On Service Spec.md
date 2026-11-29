@@ -330,16 +330,16 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 - [x] SASL login with credentials in secure storage; sign-in checked first; unconfirmed accounts go to the code step
 - [x] Background/foreground lifecycle (no `QUIT`), reconnect with backoff (already in the app, PRs #54 and #56)
 - [x] `CHATHISTORY` catch-up, `MARKREAD` sync (already in the app)
-- [ ] Live name availability while typing (the server has no lookup before login; a taken name is reported on Create)
-- [ ] Password reset by email in the app (the server refuses connections without an account)
-- [ ] Sign out of IRCage in Settings
+- [x] Live name availability while typing (through the IRCage service on push.ircage.com, which asks NickServ from the server; [ircage-account.md](ircage-account.md))
+- [x] Password reset by email in the app (same service: NickServ `SENDPASS`, then `RESETPASS` with the emailed code)
+- [x] Sign out of IRCage in Settings (stops push on the device, closes the connection, forgets the password)
 
 **M3 — Push notifications**
 
 - [x] Push relay service (register, receive, decrypt, send via FCM): `server/push-relay`, [docs/push.md](../push.md); checked against Ergo's own Web Push library
 - [x] Firebase setup for iOS (APNs key) and Android; the relay live on push.ircage.com
 - [x] `WEBPUSH REGISTER` on every connect; notification tap opens the right chat (the app, [docs/push.md](../push.md))
-- [ ] Push checked on a real iPhone and Android phone
+- [ ] Push checked on a real iPhone (done, Nov 28) and Android phone
 - [ ] Mute, quiet hours, highlight words
 
 **M4 — Moderation and compliance**
