@@ -97,6 +97,23 @@ test('lines that show nothing are accepted without a push', async () => {
   assert.equal(sent.length, 0);
 });
 
+test('signing out forgets the device; its old endpoint is gone (404)', async () => {
+  const { handle, store } = setup();
+  const { endpoint, keys } = await (await register(handle, { token })).json();
+  const out = (body) =>
+    handle(new Request(`${base}/v1/unregister`, { method: 'POST', body: JSON.stringify(body) }), {
+      address: '1.2.3.4',
+    });
+  assert.deepEqual(await (await out({ token })).json(), { forgotten: true });
+  assert.equal(store.findByToken(token), null);
+  assert.equal((await pushTo(handle, endpoint, keys, ':sam!u@h PRIVMSG djc998 :hi')).status, 404);
+  assert.deepEqual(await (await out({ token })).json(), { forgotten: false });
+  assert.equal((await out({ token: 'short' })).status, 400);
+  // Signing in again gets a new subscription.
+  const again = await (await register(handle, { token })).json();
+  assert.notEqual(again.endpoint, endpoint);
+});
+
 test('registration is limited per address', async () => {
   const { handle } = setup();
   let last;

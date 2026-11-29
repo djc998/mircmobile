@@ -36,7 +36,8 @@ server, with its own Let's Encrypt certificate for push.ircage.com.
 | `src/webpush.js` | Subscription keys, RFC 8291 decryption, VAPID check |
 | `src/notification.js` | IRC line → title, body, grouping, tap data |
 | `src/fcm.js` | Firebase Cloud Messaging (HTTP v1), signing in with the service account |
-| `src/relay.js` | `POST /v1/register`, `POST /v1/push/<id>` |
+| `src/relay.js` | `POST /v1/register`, `POST /v1/unregister` (sign out), `POST /v1/push/<id>` |
+| `src/account.js`, `src/nickserv.js` | Password reset and the name check for the app, through NickServ ([ircage-account.md](features/ircage-account.md)) |
 | `src/store.js` | Subscriptions in `/var/lib/ircage-push/subscriptions.json` |
 | `server.js` | HTTPS; settings from `/etc/ircage/push.env` |
 

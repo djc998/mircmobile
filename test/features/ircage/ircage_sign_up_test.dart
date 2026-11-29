@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irc_client/app/app.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
+import 'package:irc_client/features/ircage/data/ircage_account_help.dart';
 import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +33,7 @@ void main() {
           keyValueStoreProvider.overrideWithValue(store),
           secretStoreProvider.overrideWithValue(secrets),
           transportFactoryProvider.overrideWithValue(server.transport),
+          ircageAccountHelpProvider.overrideWithValue(server.help),
         ],
         child: const IrcApp(),
       ),
@@ -152,6 +156,103 @@ void main() {
     await settle(tester);
     expect(find.text('Check your email'), findsOneWidget);
     expect(find.textContaining('still needs the code'), findsOneWidget);
+  });
+
+  testWidgets('the name is checked while typing', (tester) async {
+    server.accounts['ann'] = (password: 'other', verified: true);
+    await launch(tester);
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    await type(tester, 'Choose a name', 'ann');
+    await tester.pump(const Duration(milliseconds: 700));
+    await settle(tester);
+    expect(find.text('Someone already has ann. Try another one.'), findsOne);
+    await type(tester, 'Choose a name', 'bob');
+    await tester.pump(const Duration(milliseconds: 700));
+    await settle(tester);
+    expect(find.text('bob is free.'), findsOne);
+    expect(find.textContaining('Someone already has'), findsNothing);
+  });
+
+  testWidgets('forgot the password: a code by email, a new password, in', (
+    tester,
+  ) async {
+    server.accounts['ann'] = (password: 'forgotten', verified: true);
+    final c = await launch(tester);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset your password'), findsOneWidget);
+
+    await type(tester, 'Name', 'nobody');
+    await tester.tap(find.widgetWithText(FilledButton, 'Email me a code'));
+    await settle(tester);
+    expect(find.text('There is no account named nobody.'), findsOne);
+
+    await type(tester, 'Name', 'ann');
+    await tester.tap(find.widgetWithText(FilledButton, 'Email me a code'));
+    await settle(tester);
+    expect(server.resetEmails, ['ann']);
+    expect(find.text('Choose a new password'), findsOneWidget);
+
+    await type(tester, 'Code', 'wrong1');
+    await type(tester, 'Choose a password', 'secret-123');
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Set password and sign in'),
+    );
+    await settle(tester);
+    expect(find.textContaining("That code didn't work"), findsOne);
+
+    // The whole line from the email, as Ergo writes it.
+    await type(
+      tester,
+      'Code',
+      '/MSG NickServ RESETPASS ann r3set99 new_password',
+    );
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Set password and sign in'),
+    );
+    await settle(tester);
+    expect(server.accounts['ann']?.password, 'secret-123');
+    expectConnectedAs(c, 'ann');
+  });
+
+  testWidgets('sign out in Settings', (tester) async {
+    server.accounts['ann'] = (password: 'secret-123', verified: true);
+    final c = await launch(tester);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await type(tester, 'Name', 'ann');
+    await type(tester, 'Password', 'secret-123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await settle(tester);
+    expectConnectedAs(c, 'ann');
+
+    unawaited(c.read(routerProvider).push('/settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('IRCAGE ACCOUNT'), findsOneWidget);
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out of IRCage?'), findsOneWidget);
+    await tester.tap(find.text('Sign out').last);
+    await settle(tester);
+
+    expect(find.text('Signed out of IRCage.'), findsOneWidget);
+    expect(find.text('IRCAGE ACCOUNT'), findsNothing);
+    expect(c.read(chatControllerProvider).networks, isEmpty);
+    expect(c.read(ircageAccountRepositoryProvider).accountName, isNull);
+    expect(await secrets.read('sasl:irc.ircage.com:ann'), isNull);
+  });
+
+  test('the code is found in what was pasted from the reset email', () {
+    expect(IrcageAccountHelp.codeFrom('r3set99'), 'r3set99');
+    expect(
+      IrcageAccountHelp.codeFrom(
+        ' /MSG NickServ RESETPASS ann r3set99 new_password\n',
+      ),
+      'r3set99',
+    );
   });
 
   test('the IRCage connection joins the starter rooms once', () {

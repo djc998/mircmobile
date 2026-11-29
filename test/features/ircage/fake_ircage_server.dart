@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:irc_client/core/irc/irc_transport.dart';
+import 'package:irc_client/features/ircage/data/ircage_account_help.dart';
 
 /// A pretend irc.ircage.com for one connection: answers sign-up, the
 /// emailed code and SASL the way Ergo does. Accounts live in the server's
@@ -95,6 +98,46 @@ class FakeIrcageServer {
 
   /// Connections fail when true.
   bool offline = false;
+
+  /// The code every password reset email carries.
+  String resetCode = 'r3set99';
+
+  /// Names whose reset email was asked for.
+  final List<String> resetEmails = [];
+
+  /// The account help service at push.ircage.com
+  /// (`server/push-relay/src/account.js`), answering from [accounts].
+  IrcageAccountHelp get help => IrcageAccountHelp(
+    client: MockClient((request) async {
+      http.Response answer(Object body) => http.Response(jsonEncode(body), 200);
+      final path = request.url.path;
+      if (path == '/v1/account/available') {
+        final name = request.url.queryParameters['name']!.toLowerCase();
+        return answer({'available': !accounts.containsKey(name)});
+      }
+      final body = jsonDecode(request.body) as Map<String, Object?>;
+      final name = (body['account']! as String).toLowerCase();
+      final account = accounts[name];
+      if (path == '/v1/account/reset') {
+        if (account == null) return answer({'result': 'unknown'});
+        if (!account.verified) return answer({'result': 'unconfirmed'});
+        resetEmails.add(name);
+        return answer({'result': 'sent'});
+      }
+      if (path == '/v1/account/reset/confirm') {
+        if (account == null) return answer({'result': 'unknown'});
+        if (body['code'] != resetCode || !resetEmails.contains(name)) {
+          return answer({'result': 'wrong-code'});
+        }
+        accounts[name] = (
+          password: body['password']! as String,
+          verified: true,
+        );
+        return answer({'result': 'done'});
+      }
+      return http.Response('', 404);
+    }),
+  );
 
   IrcTransport transport(
     String host,

@@ -6,13 +6,25 @@ import 'package:go_router/go_router.dart';
 import 'package:irc_client/core/irc/formatting.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
+import 'package:irc_client/features/ircage/data/ircage_account_help.dart';
 import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _Step { signUp, code, signIn }
+enum _Step {
+  signUp,
+  code,
+  signIn,
+
+  /// Forgot password: the name, to email a reset code.
+  forgot,
+
+  /// The reset code from the email and a new password.
+  newPassword,
+}
 
 /// Chat on IRCage: create an account (name, email, password, then the code
-/// from the email) or sign in, then connect. No server settings anywhere.
+/// from the email) or sign in, then connect. A forgotten password is reset
+/// with a code by email. No server settings anywhere.
 class IrcageAccountScreen extends ConsumerStatefulWidget {
   const IrcageAccountScreen({super.key, this.signIn = false});
 
@@ -34,11 +46,24 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
   bool _busy = false;
   String? _error;
 
+  /// Whether the name typed on Create account is free (null: not known
+  /// yet), and which name that answer is for.
+  bool? _nameFree;
+  String? _checkedName;
+  Timer? _nameCheck;
+
   /// Shown above the code field, when sign-in found an unconfirmed account.
   String? _codeNote;
 
   @override
+  void initState() {
+    super.initState();
+    _name.addListener(_nameChanged);
+  }
+
+  @override
   void dispose() {
+    _nameCheck?.cancel();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -47,6 +72,27 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
   }
 
   IrcageAccountService get _service => ref.read(ircageAccountServiceProvider);
+  IrcageAccountHelp get _help => ref.read(ircageAccountHelpProvider);
+
+  /// Checks the name a moment after typing stops, on Create account.
+  void _nameChanged() {
+    final name = _account;
+    if (name == _checkedName) return;
+    _nameCheck?.cancel();
+    if (_nameFree != null) setState(() => _nameFree = null);
+    _checkedName = null;
+    if (_step != _Step.signUp || !isValidNick(name) || name.length > 32) {
+      return;
+    }
+    _nameCheck = Timer(const Duration(milliseconds: 600), () async {
+      final free = await _help.isAvailable(name);
+      if (!mounted || _account != name) return;
+      setState(() {
+        _checkedName = name;
+        _nameFree = free;
+      });
+    });
+  }
 
   String get _account => _name.text.trim();
 
@@ -71,6 +117,11 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
       return signUp
           ? 'Choose a password with at least 8 characters.'
           : 'Enter your password.';
+    }
+    // The password is the last word of REGISTER (and of NickServ's
+    // RESETPASS), so it can't have a space.
+    if (signUp && _password.text.contains(RegExp(r'\s'))) {
+      return "Passwords can't have spaces.";
     }
     return null;
   }
@@ -179,6 +230,91 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
     });
   }
 
+  Future<void> _sendReset() async {
+    if (!isValidNick(_account) || _account.length > 32) {
+      return setState(() => _error = 'Enter the name of your account.');
+    }
+    await _run(() async {
+      final result = await _help.sendResetEmail(_account);
+      if (!mounted) return;
+      switch (result) {
+        case ResetEmailResult.sent:
+        case ResetEmailResult.later:
+          setState(() {
+            _code.clear();
+            _password.clear();
+            _codeNote = result == ResetEmailResult.later
+                ? 'We sent a code to your email in the last hour. Use that '
+                      'one (a new one can be sent an hour after it).'
+                : null;
+            _step = _Step.newPassword;
+          });
+        case ResetEmailResult.unknown:
+          setState(() => _error = 'There is no account named $_account.');
+        case ResetEmailResult.unconfirmed:
+          setState(() {
+            _codeNote =
+                'This account was never confirmed. Enter the code we '
+                'emailed when you signed up. Your password is the one you '
+                'chose then.';
+            _step = _Step.code;
+          });
+        case ResetEmailResult.noEmail:
+          setState(
+            () => _error =
+                'This account has no email address. Email '
+                'support@ircage.com and we will help.',
+          );
+        case ResetEmailResult.failed:
+          setState(() => _error = _unreachable);
+      }
+    });
+  }
+
+  Future<void> _resetPassword() async {
+    if (IrcageAccountHelp.codeFrom(_code.text).isEmpty) {
+      return setState(() => _error = 'Paste the code from the email.');
+    }
+    if (_password.text.length < 8) {
+      return setState(
+        () => _error = 'Choose a password with at least 8 characters.',
+      );
+    }
+    if (_password.text.contains(RegExp(r'\s'))) {
+      return setState(() => _error = "Passwords can't have spaces.");
+    }
+    await _run(() async {
+      final result = await _help.resetPassword(
+        account: _account,
+        code: _code.text,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      switch (result) {
+        case ResetPasswordResult.done:
+          await _finish();
+        case ResetPasswordResult.wrongCode:
+          setState(
+            () => _error =
+                "That code didn't work. Copy it again from the newest reset "
+                'email. Codes work for a day.',
+          );
+        case ResetPasswordResult.badPassword:
+          setState(() => _error = "That password can't be used. Try another.");
+        case ResetPasswordResult.unknown:
+          setState(() => _error = 'There is no account named $_account.');
+        case ResetPasswordResult.failed:
+          setState(() => _error = _unreachable);
+      }
+    });
+  }
+
+  void _goTo(_Step step) => setState(() {
+    _step = step;
+    _error = null;
+    if (step == _Step.signUp) _nameChanged();
+  });
+
   Future<void> _finish() async {
     TextInput.finishAutofillContext();
     await openIrcage(ref, _credentials);
@@ -195,6 +331,8 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
           _Step.signUp => 'Create your IRCage account',
           _Step.code => 'Check your email',
           _Step.signIn => 'Sign in to IRCage',
+          _Step.forgot => 'Reset your password',
+          _Step.newPassword => 'Choose a new password',
         }),
       ),
       body: SafeArea(
@@ -209,7 +347,7 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_step != _Step.code) ...[
+                    if (_step == _Step.signUp || _step == _Step.signIn) ...[
                       Text(
                         'A free account on our own network. You stay in '
                         'your rooms and your messages wait for you, even '
@@ -231,10 +369,7 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
                         selected: {_step},
                         onSelectionChanged: _busy
                             ? null
-                            : (s) => setState(() {
-                                _step = s.first;
-                                _error = null;
-                              }),
+                            : (s) => _goTo(s.first),
                       ),
                       const SizedBox(height: 20),
                     ],
@@ -242,6 +377,8 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
                       _Step.signUp => _signUpFields(muted),
                       _Step.code => _codeFields(muted),
                       _Step.signIn => _signInFields(),
+                      _Step.forgot => _forgotFields(muted),
+                      _Step.newPassword => _newPasswordFields(muted),
                     },
                     if (_error case final error?) ...[
                       const SizedBox(height: 12),
@@ -263,6 +400,8 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
                               _Step.signUp => _signUp,
                               _Step.code => _verify,
                               _Step.signIn => _signIn,
+                              _Step.forgot => _sendReset,
+                              _Step.newPassword => _resetPassword,
                             },
                       child: _busy
                           ? const SizedBox(
@@ -274,8 +413,18 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
                               _Step.signUp => 'Create account',
                               _Step.code => 'Confirm',
                               _Step.signIn => 'Sign in',
+                              _Step.forgot => 'Email me a code',
+                              _Step.newPassword => 'Set password and sign in',
                             }),
                     ),
+                    if (_step == _Step.forgot ||
+                        _step == _Step.newPassword) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _busy ? null : () => _goTo(_Step.signIn),
+                        child: const Text('Back to sign in'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -296,16 +445,25 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
     ],
     decoration: InputDecoration(
       labelText: newAccount ? 'Choose a name' : 'Name',
-      helperText: newAccount
-          ? 'Your nickname and your login. Letters, numbers and _-[]{}|^'
+      helperText: !newAccount
+          ? null
+          : _nameFree ?? false
+          ? '$_checkedName is free.'
+          : 'Your nickname and your login. Letters, numbers and _-[]{}|^',
+      errorText: newAccount && _nameFree == false
+          ? 'Someone already has $_checkedName. Try another one.'
           : null,
       helperMaxLines: 2,
+      errorMaxLines: 2,
       prefixIcon: const Icon(Icons.person),
       border: const OutlineInputBorder(),
     ),
   );
 
-  Widget _passwordField({required bool newAccount}) => TextField(
+  Widget _passwordField({
+    required bool newAccount,
+    VoidCallback? onSubmitted,
+  }) => TextField(
     controller: _password,
     enabled: !_busy,
     obscureText: !_showPassword,
@@ -314,10 +472,11 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
     autofillHints: [
       if (newAccount) AutofillHints.newPassword else AutofillHints.password,
     ],
-    onSubmitted: (_) => newAccount ? _signUp() : _signIn(),
+    onSubmitted: (_) =>
+        (onSubmitted ?? (newAccount ? _signUp : _signIn)).call(),
     decoration: InputDecoration(
       labelText: newAccount ? 'Choose a password' : 'Password',
-      helperText: newAccount ? 'At least 8 characters' : null,
+      helperText: newAccount ? 'At least 8 characters, no spaces' : null,
       prefixIcon: const Icon(Icons.lock_outline),
       suffixIcon: IconButton(
         tooltip: _showPassword ? 'Hide password' : 'Show password',
@@ -410,25 +569,54 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
     Align(
       alignment: Alignment.centerLeft,
       child: TextButton(
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Forgot your password?'),
-            content: const Text(
-              'Email support@ircage.com from the address you signed up '
-              'with, and we will reset it. Resetting it yourself by email '
-              'is coming soon.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        ),
+        onPressed: _busy ? null : () => _goTo(_Step.forgot),
         child: const Text('Forgot password?'),
       ),
+    ),
+  ];
+
+  List<Widget> _forgotFields(TextStyle muted) => [
+    const Text(
+      "Enter your account's name. We'll email a code to the address you "
+      'signed up with.',
+      style: TypeScale.body,
+    ),
+    const SizedBox(height: 16),
+    _nameField(newAccount: false),
+  ];
+
+  List<Widget> _newPasswordFields(TextStyle muted) => [
+    Text(
+      _codeNote ??
+          'We sent a code to the email address of $_account. It can take '
+              'a minute. Check your spam folder too.',
+      style: TypeScale.body,
+    ),
+    const SizedBox(height: 16),
+    TextField(
+      controller: _code,
+      enabled: !_busy,
+      autocorrect: false,
+      enableSuggestions: false,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      textInputAction: TextInputAction.next,
+      decoration: const InputDecoration(
+        labelText: 'Code',
+        helperText:
+            'Paste the code, or the whole line from the email that starts '
+            'with /MSG NickServ RESETPASS',
+        helperMaxLines: 3,
+        prefixIcon: Icon(Icons.pin_outlined),
+        border: OutlineInputBorder(),
+      ),
+    ),
+    const SizedBox(height: 12),
+    _passwordField(newAccount: true, onSubmitted: _resetPassword),
+    const SizedBox(height: 8),
+    Text(
+      'The email asks you to type a command; there is no need, the app '
+      'does it. Codes work for a day.',
+      style: muted,
     ),
   ];
 }

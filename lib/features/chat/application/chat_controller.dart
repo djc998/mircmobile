@@ -1622,6 +1622,26 @@ class ChatController extends Notifier<ChatState> {
     );
   }
 
+  /// Stops pushes to this device from [networkId] (signing out): the
+  /// relay forgets the device, and the server is told too while connected.
+  Future<void> stopPush(String networkId) async {
+    final registrar = ref.read(pushRegistrarProvider);
+    final session = state.networks[networkId];
+    final caps = session?.client.capabilities ?? const <String>{};
+    if (session != null &&
+        session.status == IrcConnectionStatus.connected &&
+        (caps.contains('draft/webpush') || caps.contains('soju.im/webpush'))) {
+      final sub = await registrar.subscription().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => null,
+      );
+      if (sub != null && session.status == IrcConnectionStatus.connected) {
+        session.client.sendRaw('WEBPUSH UNREGISTER ${sub.endpoint}');
+      }
+    }
+    await registrar.forget();
+  }
+
   void _syncPushAll() {
     for (final session in state.networks.values) {
       unawaited(_syncPush(session));

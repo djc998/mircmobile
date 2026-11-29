@@ -8,10 +8,14 @@
 //   PORT              443
 //   STORE             /var/lib/ircage-push/subscriptions.json
 //   FIREBASE_KEY      the Firebase service account JSON file
+//   IRC_HOST, IRC_PORT the IRC server's local plaintext port (127.0.0.1:6667),
+//                     for the account help routes
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { makeFcmSender } from './src/fcm.js';
+import { createAccountHelp } from './src/account.js';
+import { askNickServ } from './src/nickserv.js';
 import { createRelay } from './src/relay.js';
 import { FileStore } from './src/store.js';
 
@@ -33,6 +37,13 @@ const handle = createRelay({
   send,
   publicUrl: env.PUBLIC_URL ?? 'https://push.ircage.com',
   network: env.NETWORK ?? 'irc.ircage.com',
+  accountHelp: createAccountHelp({
+    ask: (command) =>
+      askNickServ(command, {
+        host: env.IRC_HOST ?? '127.0.0.1',
+        port: Number(env.IRC_PORT ?? 6667),
+      }),
+  }),
   vapidKeys: (env.VAPID_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
 });
 
