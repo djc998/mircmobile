@@ -98,30 +98,108 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
 
 In the app, on the welcome screen:
 
-1. **Advanced options → Username:** your IRCage name, in lowercase.
+1. **Advanced options → Username:** your IRCage name, in lowercase (and at
+   most 10 characters: the app cuts usernames there). Left empty, the app
+   logs in as `mobile` and soju says the login is wrong.
 2. **Add your own network:** `bouncer.ircage.com`, port **6698**, TLS on,
    **Server password:** your IRCage password. Connect.
 3. The bouncer opens as **bouncer.ircage.com (bouncer)**. In its server
-   messages, add networks (at most 3):
+   messages type `/query BouncerServ`, then in that chat (no `/msg`
+   needed; at most 3 networks):
 
    ```
-   /msg BouncerServ network create -addr ircs://ipv6.dal.net:6697 -name DALnet
-   /msg BouncerServ network create -addr ircs://irc.ipv6.efnet.org:6697 -name EFnet
+   network create -addr ircs://ipv6.dal.net:6697 -name DALnet -nick YOURNICK -username mobile -realname IRCageUser
    ```
 
-   Each opens as its own entry. Join rooms as usual; soju keeps them
-   joined while the app is closed, and what was said comes back through
-   history when it reopens. The IPv6 names (`ipv6.dal.net`,
-   `irc.ipv6.efnet.org`) make soju use the tester's own address. If EFnet
-   doesn't connect, try another server from
-   [EFnet's list](https://www.irchelp.org/networks/efnet/servers.html):
-   each EFnet server decides whom it lets in.
+   **Nickname, username and real name must differ:** soju uses your
+   IRCage name for all three otherwise, and DALnet bans that as a "drone"
+   ("compromised host"). One word for the real name: the iPhone keyboard
+   turns quotes into curly ones, which BouncerServ doesn't read (or turn
+   off Settings → General → Keyboard → Smart Punctuation).
+
+   EFnet needs more (see Results): on the VM, as soju's admin,
+
+   ```sh
+   FP=$(timeout 10 openssl s_client -connect '[2001:700:3100:1::babe]:9999' </dev/null 2>/dev/null | openssl x509 -fingerprint -sha512 -noout | cut -d= -f2)
+   sudo sojuctl user run NAME network create -addr ircs://irc.underworld.no:9999 -name EFnet -nick YOURNICK -username mobile -realname IRCageUser -certfp "$FP"
+   ```
+
+   Each network opens as its own entry. Join rooms as usual; soju keeps
+   them joined while the app is closed, and what was said comes back
+   through history when it reopens.
 4. On DALnet, identify to NickServ once; soju remembers it and uses SASL
    from then on.
 
 Not in the trial: push notifications for outside networks (soju has its
 own push key, which the relay doesn't accept yet: M6), and adding networks
-from a menu instead of BouncerServ.
+without typing commands (planned below).
+
+## Results (Nov 29, 2026)
+
+- **IPv6 per user works.** Google Cloud delivers the whole /96; with
+  `net.ipv6.ip_nonlocal_bind` soju sends from each user's own address
+  (the first tester got `2600:1900:4020:d20::2`).
+- **DALnet: connected**, once nickname, username and real name differed.
+  With all three the same it closed the link with an autokill
+  ("compromised host", [DALnet KB #71](https://www.dal.net/kb/view.php?kb=71)).
+  Not yet asked: whether DALnet minds a cloud range with one address per
+  user.
+- **EFnet: connected, but not by its pool name.** `irc.ipv6.efnet.org`
+  doesn't answer on 6697; EFnet's TLS port is **9999**. Its servers' TLS
+  certificates don't pass a normal check (Nov 29, from the VM):
+
+  | Server | IPv6 | TLS on 9999 |
+  | --- | --- | --- |
+  | irc.mzima.net (in the pool) | yes | name only in CN, which Go rejects |
+  | irc.underworld.no | yes | self-signed: **used, pinned** |
+  | irc.swepipe.se, irc.choopa.net | yes | self-signed |
+  | efnet.deic.eu | yes | expired |
+  | irc.efnet.nl | yes | unreachable |
+  | efnet.port80.se | no | |
+
+  soju's `-certfp` pins one server's certificate (SHA-512), which is as
+  safe as a normal check for that server; when the server changes its
+  certificate the connection stops until it's pinned again.
+- **Logins:** the bouncer's own name had to be `bouncer.ircage.com`, not
+  irc.ircage.com: the app keys networks by host and treats irc.ircage.com
+  as IRCage itself.
+- Still to measure over a few days: memory, and how often connections
+  drop (below).
+
+## Making it one tap (plan for M6)
+
+Testers typed commands and fingerprints; Plus users shouldn't. What each
+problem above becomes:
+
+1. **Signing in to the bouncer happens by itself.** The IRCage sign-in
+   already has the name and password: the app opens `bouncer.ircage.com`
+   with them (SASL), with no Advanced options and no server password to
+   type. The bouncer stays out of the network list; its networks show
+   under their own names.
+2. **A list of networks we've checked, kept on the server.**
+   `server/soju/networks.json`, one entry per network: name, server, port,
+   TLS, pinned SHA-512 fingerprint when the certificate is self-signed, and
+   notes. The relay serves it (`GET push.ircage.com/v1/bouncer/networks`),
+   so a server or fingerprint can change without an app release.
+3. **"Stay online on…" in the app** lists them. Tapping one sends the
+   BouncerServ `network create` itself, with the right server, port and
+   `-certfp`, and a nickname, username and real name that never all match
+   (the same rule the app already follows when it connects directly). No
+   typing, so no keyboard quotes or dashes.
+4. **Fingerprints are watched.** A daily job on the VM
+   (`ircage-bouncer-check`, with the other alerts) connects to each listed
+   server and compares its certificate with the pinned one. A change or an
+   unreachable server emails an alert. Re-pinning is one script
+   (`ircage-bouncer-repin NETWORK`): it checks the new certificate,
+   updates the list, and updates every user's network with `sojuctl`.
+5. **Problems in plain words.** soju's network errors (autokill,
+   certificate, timeout) show in the app as a short reason with what to do,
+   not the raw server line.
+6. **Who may use it:** the testers file becomes the Plus check (the relay
+   already decides who may log in to soju).
+
+Before more testers, and before this is built: a few days of the
+measurements below, and the staff questions under "Before more testers".
 
 ## What to measure
 
@@ -150,4 +228,4 @@ from a menu instead of BouncerServ.
   non-tester don't; three networks connect and a fourth is refused.
 - On the VM (Nov 29, 2026): the build, and sending from another address in
   the /96 (`curl --interface 2600:1900:4020:d20::42` printed it back).
-- Not yet: DALnet and EFnet themselves.
+- DALnet and EFnet themselves: see Results.
