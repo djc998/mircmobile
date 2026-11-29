@@ -146,10 +146,19 @@ Matches `ios/Runner/PrivacyInfo.xcprivacy` and the privacy policy.
   hours; we can't open them, but declaring them is the safe side.)
 - **Other User Content**: reports (the reason, details and the reported
   message). Not linked, no tracking. Purpose: **App Functionality**.
-- Nothing else: no contact info, identifiers, location, usage data,
-  diagnostics or purchases. Messages go to the IRC networks, not to us.
+- **IRCage network** (our own server, irc.ircage.com), all **linked** to
+  the user, not used for tracking, purpose **App Functionality**:
+  - **Contact Info → Email Address**: confirms the IRCage account.
+  - **Identifiers → User ID**: the IRCage account name.
+  - **Identifiers → Device ID**: the push token, for push notifications.
+  - **User Content → Emails or Text Messages**: IRCage keeps messages
+    (history for a year, and delivery while you're away); push
+    notifications carry their text through Firebase and Apple.
+- Nothing else: no location, usage data, diagnostics or purchases.
+  Messages on other networks go to those networks, not to us.
 
-The label will read **Data Not Linked to You: User Content**.
+The label will read **Data Linked to You: Contact Info, User Content,
+Identifiers** and **Data Not Linked to You: User Content**.
 
 ## Age rating
 

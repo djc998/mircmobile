@@ -316,12 +316,12 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 **M1 — Server live**
 
-- [ ] Create Google Cloud account and e2-micro VM; reserve static IP
-- [ ] Cloudflare DNS for irc.ircage.com (DNS only) and push.ircage.com
+- [x] Create Google Cloud account and e2-micro VM; reserve static IP
+- [x] Cloudflare DNS for irc.ircage.com (DNS only) and push.ircage.com
 - [x] Install script and Ergo config: Ergo, SQLite history, certbot, firewall, swap, backups, memory/disk/traffic alerts (`server/irc/`)
 - [x] Local Ergo with the same config, and integration tests in CI (sign-up, SASL, always-on, history, several devices, taking an account offline)
-- [ ] Run the install script on the VM
-- [ ] Email sender (Resend or Amazon SES) with ircage.com verified; Ergo's verification emails arrive
+- [x] Run the install script on the VM
+- [x] Email sender (Resend or Amazon SES) with ircage.com verified; Ergo's verification emails arrive
 - [ ] Verify always-on, history and multiclient with a desktop IRC client
 
 **M2 — IRCage network in the app**
@@ -337,8 +337,9 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 **M3 — Push notifications**
 
 - [x] Push relay service (register, receive, decrypt, send via FCM): `server/push-relay`, [docs/push.md](../push.md); checked against Ergo's own Web Push library
-- [ ] Firebase setup for iOS (APNs key) and Android
-- [ ] `WEBPUSH REGISTER` on every connect; notification tap opens the right chat
+- [x] Firebase setup for iOS (APNs key) and Android; the relay live on push.ircage.com
+- [x] `WEBPUSH REGISTER` on every connect; notification tap opens the right chat (the app, [docs/push.md](../push.md))
+- [ ] Push checked on a real iPhone and Android phone
 - [ ] Mute, quiet hours, highlight words
 
 **M4 — Moderation and compliance**

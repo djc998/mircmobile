@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Push notifications on IRCage.** With the app closed, a private message
+  or a mention of your name on IRCage arrives as a notification on iPhone,
+  iPad and Android; tapping it opens that chat (connecting first if
+  needed). It follows Settings → Notifications → Private messages and mentions. Other networks
+  keep the notifications they had (while the app is open in the
+  background). The privacy policy and the store privacy answers now cover
+  the IRCage network and push. Setup: docs/push.md.
 - **Push relay for IRCage (step 1 of push notifications).**
   `server/push-relay` receives the IRC server's encrypted Web Push messages
   (private messages and mentions while you're away), checks they're from

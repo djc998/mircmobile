@@ -308,6 +308,34 @@ void main() {
     await o.close();
   }, skip: skip);
 
+  test('a phone registers for push notifications (WEBPUSH)', () async {
+    final name = account('ann');
+    await (await Line.register(name)).close();
+    final c = await Line.login(name, caps: ['draft/webpush']);
+    // The server's key, which the push relay checks its pushes against.
+    expect(c.lines.join('\n'), contains('VAPID='));
+    // RFC 8291's example subscription keys (any valid P-256 key works).
+    // Ergo sends a test push to the endpoint first and refuses it if that
+    // fails; it only sends to public HTTPS addresses, so this one (which
+    // can't be reached) is refused, after Ergo accepted the keys.
+    const endpoint =
+        'https://push.ircage.invalid/v1/push/AAAAAAAAAAAAAAAAAAAAAA';
+    const keys =
+        'p256dh=BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4'
+        'bjyPjs7Vd8pZGH6SRpkNtoIAiw4;auth=BTBZMqHH6r4Tts7J_aSIgg';
+    final from = c.lines.length;
+    c.send('WEBPUSH REGISTER $endpoint $keys');
+    expect(
+      await c.waitFor(
+        (l) => l.contains('WEBPUSH'),
+        from: from,
+        timeout: const Duration(seconds: 20),
+      ),
+      contains('Test push message failed to send'),
+    );
+    await c.close();
+  }, skip: skip);
+
   test("the app's account service signs up and checks sign-ins", () async {
     // The test server sends no email, so sign-up finishes at once.
     final service = IrcageAccountService(

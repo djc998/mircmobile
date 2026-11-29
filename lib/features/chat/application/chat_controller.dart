@@ -28,8 +28,10 @@ import 'package:irc_client/features/chat/data/chat_history_store.dart';
 import 'package:irc_client/features/connection/data/certificate_trust.dart';
 import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
+import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 import 'package:irc_client/features/notifications/application/notification_settings.dart';
 import 'package:irc_client/features/notifications/data/message_notifier.dart';
+import 'package:irc_client/features/notifications/data/push_service.dart';
 import 'package:irc_client/features/pictures/data/picture_service.dart';
 import 'package:irc_client/features/pictures/domain/dcc_transfer.dart';
 import 'package:irc_client/features/pictures/domain/file_link.dart';
@@ -403,16 +405,30 @@ class ChatController extends Notifier<ChatState> {
 
   @override
   ChatState build() {
-    ref.onDispose(() {
-      for (final n in _sessions) {
-        unawaited(n.subscription?.cancel());
-        unawaited(n.client.dispose());
-      }
-      for (final b in _timedBuffers) {
-        b.typingTimer?.cancel();
-        b.readTimer?.cancel();
-      }
-    });
+    // A new push token, or message notifications turned on or off: tell
+    // the servers that push.
+    final pushChanges = ref
+        .read(pushRegistrarProvider)
+        .changes
+        .listen((_) => _syncPushAll());
+    ref
+      ..listen(
+        notificationSettingsProvider.select((s) => s.messages),
+        (_, _) => _syncPushAll(),
+      )
+      ..onDispose(() {
+        unawaited(pushChanges.cancel());
+      })
+      ..onDispose(() {
+        for (final n in _sessions) {
+          unawaited(n.subscription?.cancel());
+          unawaited(n.client.dispose());
+        }
+        for (final b in _timedBuffers) {
+          b.typingTimer?.cancel();
+          b.readTimer?.cancel();
+        }
+      });
     return const ChatState();
   }
 
@@ -1097,6 +1113,26 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
+  /// Opens conversation [name] on network [networkId], e.g. for a tapped
+  /// notification: a private chat is opened if needed, a room only once
+  /// it's joined. False when it can't be opened (yet).
+  bool openConversation(String networkId, String name) {
+    final session = state.networks[networkId];
+    if (session == null) return false;
+    final key = ChatState.bufferKey(networkId, name);
+    if (state.buffers.containsKey(key)) {
+      selectBuffer(key);
+      return true;
+    }
+    if (session.status != IrcConnectionStatus.connected ||
+        session.client.isChannel(name) ||
+        name.contains(' ')) {
+      return false;
+    }
+    selectBuffer(_ensureBuffer(session, name).key);
+    return true;
+  }
+
   /// Opens (or switches to) a private conversation with [nick] on the open
   /// conversation's network.
   void openPrivateChat(String nick) {
@@ -1567,6 +1603,31 @@ class ChatController extends Notifier<ChatState> {
     });
   }
 
+  /// Tells the server whether to push to this device while the user is
+  /// away (`WEBPUSH`). Only IRCage: the push relay accepts pushes from
+  /// IRCage's server alone. Follows Settings → Notifications → Messages.
+  Future<void> _syncPush(NetworkSession session) async {
+    if (!isIrcage(session.config.host)) return;
+    final caps = session.client.capabilities;
+    if (!caps.contains('draft/webpush') && !caps.contains('soju.im/webpush')) {
+      return;
+    }
+    final sub = await ref.read(pushRegistrarProvider).subscription();
+    if (sub == null || session.status != IrcConnectionStatus.connected) return;
+    if (!state.networks.containsKey(session.id)) return;
+    session.client.sendRaw(
+      ref.read(notificationSettingsProvider).messages
+          ? 'WEBPUSH REGISTER ${sub.endpoint} ${sub.keys}'
+          : 'WEBPUSH UNREGISTER ${sub.endpoint}',
+    );
+  }
+
+  void _syncPushAll() {
+    for (final session in state.networks.values) {
+      unawaited(_syncPush(session));
+    }
+  }
+
   /// The system notification id for conversation [key]: one per
   /// conversation, so a newer message replaces the older one. Never 0 or
   /// 1 (1 is Android's "staying connected" notification).
@@ -1874,7 +1935,14 @@ class ChatController extends Notifier<ChatState> {
         }
         _catchUp(session);
         if (!again) {
-          unawaited(ref.read(notificationSettingsProvider.notifier).askOnce());
+          unawaited(
+            ref
+                .read(notificationSettingsProvider.notifier)
+                .askOnce()
+                .whenComplete(() => _syncPush(session)),
+          );
+        } else {
+          unawaited(_syncPush(session));
         }
       case ServerInfoEvent(:final network):
         if (network != session.name) {

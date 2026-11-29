@@ -37,6 +37,9 @@ const Set<String> defaultWantedCaps = {
   'soju.im/bouncer-networks-notify',
   // Where you've read up to, shared between your own devices (soju, Ergo).
   'draft/read-marker',
+  // Push notifications while away (Ergo, soju); see docs/push.md.
+  'draft/webpush',
+  'soju.im/webpush',
 };
 
 /// Drives the CAP/SASL exchange during registration.

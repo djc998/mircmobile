@@ -100,6 +100,20 @@ class LocalMessageNotifier implements MessageNotifier {
         ),
         onDidReceiveNotificationResponse: (r) => notifier._tapped(r.payload),
       );
+      // Push notifications (docs/push.md) use this channel too, so it must
+      // exist before the first one arrives.
+      await plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(
+            AndroidNotificationChannel(
+              _messages.channelId,
+              _messages.channelName,
+              description: _messages.channelDescription,
+              importance: _messages.importance,
+            ),
+          );
       // Opened by tapping a notification while the app wasn't running.
       final launch = await plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) {

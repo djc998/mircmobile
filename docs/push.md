@@ -83,24 +83,7 @@ ships push (with the app change).
    configuration → APNs Authentication Key → Upload**: the .p8 file, the Key
    ID and the Team ID.
 
-### 3. Firebase key for the relay
-
-1. Firebase: **Project settings → Service accounts → Generate new private
-   key**. It downloads a JSON file. It is a secret: it can send
-   notifications to every IRCage user.
-2. Copy it to the server: in the VM's SSH window, **⚙ → Upload file**, then
-
-   ```sh
-   sudo mv ~/*firebase-adminsdk*.json /etc/ircage-push/firebase-service-account.json
-   sudo chown root:ircage-push /etc/ircage-push/firebase-service-account.json
-   sudo chmod 640 /etc/ircage-push/firebase-service-account.json
-   sudo systemctl restart ircage-push
-   ```
-
-   and delete the downloaded copy from your computer (keep one in your
-   password manager if you like).
-
-### 4. Install or update the relay
+### 3. Install or update the relay
 
 `push.ircage.com` must point at the server (Cloudflare, **DNS only**,
 grey cloud). Then on the server:
@@ -109,20 +92,90 @@ grey cloud). Then on the server:
 cd ~/mircmobile && git pull && cd server/irc && sudo ./install.sh
 ```
 
-It gets the certificate, reads Ergo's VAPID key, and starts
-`ircage-push`. `https://push.ircage.com/` answers "Push relay is running."
+It creates the `ircage-push` user and `/etc/ircage-push`, gets the
+certificate, reads Ergo's VAPID key, and starts `ircage-push` (it runs
+without the Firebase key, but sends nothing until step 4). `https://push.ircage.com/` answers "Push relay is running."
 
 Check that the server can reach its own push address (Ergo sends from the
 same machine): `curl -s https://push.ircage.com/` on the server should
 answer the same.
 
-## Still to do (the app)
+### 4. Firebase key for the relay
 
-- `firebase_core` and `firebase_messaging`, with the two files from step 1;
-  ask for notification permission; register the token with the relay.
-- Send `WEBPUSH REGISTER` on every connect to a network that offers
-  `draft/webpush` or `soju.im/webpush` (IRCage, and soju bouncers).
-- Open the right chat when a notification is tapped; don't show pushes for
-  the chat that's open.
-- Privacy policy, App Privacy and Data safety: notification text through
-  Firebase and Apple.
+After step 3, which creates the folder and group used here.
+
+1. Firebase: **Project settings → Service accounts → Generate new private
+   key**. It downloads a JSON file. It is a secret: it can send
+   notifications to every IRCage user.
+2. Copy it to the server: in the VM's SSH window, **⚙ → Upload file**, then
+
+   ```sh
+   sudo mv ~/*firebase-adminsdk* /etc/ircage-push/firebase-service-account.json
+   sudo chown root:ircage-push /etc/ircage-push/firebase-service-account.json
+   sudo chmod 640 /etc/ircage-push/firebase-service-account.json
+   sudo systemctl restart ircage-push
+   ```
+
+   (the uploaded file may have no `.json` at the end; `ls ~` shows its
+   name). Check: `systemctl is-active ircage-push` says `active`. Then
+   delete the downloaded copy from your computer (keep one in your
+   password manager if you like).
+
+### 5. Firebase settings for the app
+
+The two files from step 1 go in `android/app/google-services.json` and
+`ios/Runner/GoogleService-Info.plist`. Then, in the repository's top
+folder:
+
+```sh
+python3 tool/firebase_config.py
+```
+
+It writes `assets/firebase/firebase.json`, which the app reads at start.
+None of the three files is committed (this repository is public); keep
+them on the computer you build releases on. Without `firebase.json` the
+app builds and works, just without push notifications.
+
+## The app
+
+`lib/features/notifications/data/push_service.dart`:
+
+- **Start:** `FirebasePushService.create()` (in `main`) starts Firebase
+  with `firebase.json`, on iPhone, iPad and Android. Notifications aren't
+  shown while the app is in front: it's connected then (or about to be)
+  and shows the message itself.
+- **Register:** when IRCage connects and offers `draft/webpush` (or
+  `soju.im/webpush`), the app gets the device's Firebase token, registers
+  it with the relay (`PushRegistrar`, once per token) and sends
+  `WEBPUSH REGISTER <endpoint> <keys>` on every connect. Ergo sends a test
+  push (`PING webpush`) to the relay before it accepts. With Settings →
+  Notifications → Messages off it sends `WEBPUSH UNREGISTER` instead, at
+  once and on every connect. A new token registers again.
+- **Muted rooms:** muting is kept in the app, so the server doesn't know
+  about it: a mention in a muted room on IRCage still comes as a push
+  while the app is closed (M3's "Mute, quiet hours" item).
+- **Only IRCage:** the relay accepts pushes signed by IRCage's server key
+  alone, so other networks and soju bouncers aren't registered (later:
+  the relay could accept a bouncer's key too).
+- **Permission:** the same prompt as the app's own notifications, after
+  the first login (iOS needs it before it gives a token).
+- **Tap:** opens the chat (`network/conversation` from the notification's
+  data). If the app was closed, IRCage is connected with the saved
+  account and the chat opens once it's there: a private chat at once, a
+  room once it's joined (within a minute).
+- **Android:** the system shows the notification in the "Messages"
+  channel with the app's notification icon (`AndroidManifest.xml`); the
+  channel is made at start. Notifications from one chat replace each
+  other (the relay's `tag`).
+- **iOS:** `Runner.entitlements` turns on push (`aps-environment`);
+  notifications from one chat are grouped (`thread-id`).
+- **macOS:** not yet (it needs its own app in Firebase and its own push
+  setup); the Mac app keeps the connection open anyway.
+
+Tested: `test/features/notifications/push_test.dart` (registration with
+the relay, `WEBPUSH REGISTER` only on IRCage, `UNREGISTER` when turned
+off, opening the tapped chat), and `test/integration/` against a real
+Ergo (it takes the keys and sends its test push). Not tested
+automatically: a real notification on a phone. To check by hand: sign in
+to IRCage on the phone, close the app (swipe it away), and send the
+account a private message from another device or a desktop IRC client.
