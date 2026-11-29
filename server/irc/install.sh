@@ -315,7 +315,11 @@ if [ -z "${BOUNCER_IPV6_RANGE:-}" ]; then
   META=http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0
   V6=$(curl -fs -H 'Metadata-Flavor: Google' "$META/external-ipv6" 2>/dev/null || true)
   V6_LEN=$(curl -fs -H 'Metadata-Flavor: Google' "$META/external-ipv6-prefix-length" 2>/dev/null || true)
-  if [ -n "$V6" ] && [ -n "$V6_LEN" ]; then
+  # The metadata doesn't always have them: then the VM's own global
+  # address, which Google Cloud gives out as the start of a /96.
+  [ -n "$V6" ] || V6=$(ip -6 -o addr show scope global 2>/dev/null | awk '{sub("/.*", "", $4); print $4; exit}')
+  [ -n "$V6_LEN" ] || V6_LEN=96
+  if [ -n "$V6" ]; then
     BOUNCER_IPV6_RANGE=$(python3 -c "import ipaddress,sys; print(ipaddress.ip_network(sys.argv[1], strict=False))" "$V6/$V6_LEN")
   fi
 fi
