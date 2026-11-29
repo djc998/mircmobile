@@ -16,6 +16,7 @@
 //                         encrypted) -> 201, or 404 when the device is gone
 //                         (the IRC server then drops the subscription)
 //   /v1/account/...       password reset and name lookup (account.js)
+//   GET  /v1/bouncer/networks  the bouncer's outside networks (networks.js)
 //   GET  /                health check
 import crypto from 'node:crypto';
 import { decrypt, newSubscriptionKeys, verifyVapid } from './webpush.js';
@@ -36,6 +37,7 @@ export function createRelay({
   vapidKeys,
   network,
   accountHelp = null,
+  networkList = null,
   now = () => Date.now(),
 }) {
   const origin = new URL(publicUrl).origin;
@@ -174,6 +176,8 @@ export function createRelay({
     }
     const account = accountHelp?.(request, url, address);
     if (account) return account;
+    const networks = networkList?.(request, url);
+    if (networks) return networks;
     const m = /^\/v1\/push\/([^/]+)$/.exec(url.pathname);
     if (request.method === 'POST' && m) return push(request, m[1]);
     return json({ error: 'Not found' }, 404);

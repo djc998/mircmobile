@@ -38,6 +38,13 @@ app ──TLS 6698──▶ soju (bouncer.ircage.com) ──each user from their
   30 days switched off (and back on at their next login).
 - Alerts email when soju stops.
 
+- **The networks it offers** are in `server/soju/networks.json` (DALnet,
+  EFnet with its pinned certificate, Undernet marked not encrypted). The
+  push relay serves them at `https://push.ircage.com/v1/bouncer/networks`
+  for the app. Every morning (06:20) `ircage-alerts bouncer-networks`
+  connects to each and emails if one stops answering or a pinned
+  certificate changes.
+
 Settings: `server/soju/config.in` (written to `/etc/soju/config`),
 `server/soju/soju.service`, `server/soju/ircage-ipv6-range.service`.
 
@@ -160,6 +167,13 @@ without typing commands (planned below).
   soju's `-certfp` pins one server's certificate (SHA-512), which is as
   safe as a normal check for that server; when the server changes its
   certificate the connection stops until it's pinned again.
+- **Undernet: connected, not encrypted.** No Undernet server takes TLS
+  (Nov 29: every server behind irc.undernet.org, eu. and us. refuses or
+  doesn't answer 6697 and speaks plain text on 7000), and none has IPv6.
+  It works as `irc+insecure://irc.undernet.org:6667`, over the VM's one
+  IPv4 address, shared by every user. The app's connection to the bouncer
+  stays encrypted; between the VM and Undernet, messages and a NickServ
+  password can be read. **Decision:** offered, but marked as not encrypted.
 - **Logins:** the bouncer's own name had to be `bouncer.ircage.com`, not
   irc.ircage.com: the app keys networks by host and treats irc.ircage.com
   as IRCage itself.
@@ -177,17 +191,21 @@ problem above becomes:
    with them (SASL), with no Advanced options and no server password to
    type. The bouncer stays out of the network list; its networks show
    under their own names.
-2. **A list of networks we've checked, kept on the server.**
+2. **A list of networks we've checked, kept on the server** (done:
+   `server/soju/networks.json`, `/v1/bouncer/networks`).
    `server/soju/networks.json`, one entry per network: name, server, port,
-   TLS, pinned SHA-512 fingerprint when the certificate is self-signed, and
-   notes. The relay serves it (`GET push.ircage.com/v1/bouncer/networks`),
+   TLS, pinned SHA-512 fingerprint when the certificate is self-signed,
+   whether it has IPv6, and notes. A network without TLS (Undernet) is
+   listed with `"tls": false`, and the app marks it **Not encrypted
+   beyond IRCage**, both in the list and on the network itself, so nobody
+   adds it thinking it's private. The relay serves it (`GET push.ircage.com/v1/bouncer/networks`),
    so a server or fingerprint can change without an app release.
 3. **"Stay online on…" in the app** (done) lists them. Tapping one sends the
    BouncerServ `network create` itself, with the right server, port and
    `-certfp`, and a nickname, username and real name that never all match
    (the same rule the app already follows when it connects directly). No
    typing, so no keyboard quotes or dashes.
-4. **Fingerprints are watched.** A daily job on the VM
+4. **Fingerprints are watched** (done: `ircage-bouncer-networks`). A daily job on the VM
    (`ircage-bouncer-check`, with the other alerts) connects to each listed
    server and compares its certificate with the pinned one. A change or an
    unreachable server emails an alert. Re-pinning is one script
@@ -201,6 +219,23 @@ problem above becomes:
 
 Before more testers, and before this is built: a few days of the
 measurements below, and the staff questions under "Before more testers".
+
+## When a pinned certificate changes
+
+The alert says which network and gives the command. After making sure the
+change was expected (the server renewed its certificate; ask in the
+network's help room if unsure), on the VM:
+
+```sh
+sudo ircage-bouncer-networks repin efnet
+```
+
+It shows the old and new fingerprints and asks before pinning. Then it
+saves the new one in `/etc/ircage-push/bouncer-pins.json` (kept across
+installs; the app gets it within 10 minutes) and updates every user's
+EFnet in soju. Also put the new fingerprint in `server/soju/networks.json`
+so the repository matches. `ircage-bouncer-networks list` and `check` show
+the list and test it by hand.
 
 ## What to measure
 

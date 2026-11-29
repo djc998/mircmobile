@@ -221,7 +221,13 @@ if [ -f "$FIREBASE_KEY" ]; then
 fi
 rm -rf /opt/ircage-push
 install -d -m 755 /opt/ircage-push /opt/ircage-push/tls
-cp -r "$HERE/../push-relay/server.js" "$HERE/../push-relay/src" "$HERE/../push-relay/package.json" /opt/ircage-push/
+cp -r "$HERE/../push-relay/server.js" "$HERE/../push-relay/src" "$HERE/../push-relay/package.json" \
+  "$HERE/../push-relay/bouncer-networks.js" /opt/ircage-push/
+# The bouncer's outside networks; re-pinned fingerprints stay in
+# /etc/ircage-push/bouncer-pins.json, which this never touches.
+cp "$HERE/../soju/networks.json" /opt/ircage-push/bouncer-networks.json
+chmod 755 /opt/ircage-push/bouncer-networks.js
+ln -sf /opt/ircage-push/bouncer-networks.js /usr/local/bin/ircage-bouncer-networks
 PUSH_HOOK=/etc/letsencrypt/renewal-hooks/deploy/ircage-push.sh
 cat >"$PUSH_HOOK" <<HOOKEOF
 #!/bin/sh
@@ -376,6 +382,8 @@ cat >/etc/cron.d/ircage <<'CRONEOF'
 # IRCage server: nightly backup, alerts every 15 minutes.
 30 3 * * * root /usr/local/bin/ircage-backup
 */15 * * * * root /usr/local/bin/ircage-alerts
+# The bouncer's outside networks: still answering, pinned certificates unchanged.
+20 6 * * * root /usr/local/bin/ircage-alerts bouncer-networks
 CRONEOF
 systemctl enable --now vnstat >/dev/null
 

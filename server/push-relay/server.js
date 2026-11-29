@@ -13,12 +13,15 @@
 //   INTERNAL_PORT     loopback-only port for soju's login checks (8090)
 //   BOUNCER_TESTERS   the bouncer trial's testers file
 //                     (/etc/ircage-push/bouncer-testers; docs/bouncer-trial.md)
+//   BOUNCER_NETWORKS  the outside networks offered (/opt/ircage-push/bouncer-networks.json)
+//   BOUNCER_PINS      fingerprints re-pinned since (/etc/ircage-push/bouncer-pins.json)
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { makeFcmSender } from './src/fcm.js';
 import { createAccountHelp } from './src/account.js';
 import { createBouncerAuth, readTesters } from './src/bouncer.js';
+import { createNetworkList, readNetworks } from './src/networks.js';
 import { askNickServ, checkLogin } from './src/nickserv.js';
 import { createRelay } from './src/relay.js';
 import { FileStore } from './src/store.js';
@@ -44,6 +47,13 @@ const handle = createRelay({
   publicUrl: env.PUBLIC_URL ?? 'https://push.ircage.com',
   network: env.NETWORK ?? 'irc.ircage.com',
   accountHelp: createAccountHelp({ ask: (command) => askNickServ(command, irc) }),
+  networkList: createNetworkList(() => {
+    const pins = env.BOUNCER_PINS ?? '/etc/ircage-push/bouncer-pins.json';
+    return readNetworks(
+      fs.readFileSync(env.BOUNCER_NETWORKS ?? '/opt/ircage-push/bouncer-networks.json', 'utf8'),
+      fs.existsSync(pins) ? fs.readFileSync(pins, 'utf8') : '',
+    );
+  }),
   vapidKeys: (env.VAPID_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
 });
 
