@@ -361,10 +361,10 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 - [ ] Cross-device purchases: RevenueCat `logIn` with the IRCage account, universal purchase on App Store, web checkout on ircage.com, `/v1/me` plan check, restore and manage-subscription links
 
-**M6 trial — outside networks, a handful of users (right after M3)**
+**M6 trial — outside networks, a handful of users (right after M3)** ([bouncer-trial.md](../bouncer-trial.md))
 
-- [ ] soju on the VM for a few test accounts, connected to DALnet and EFnet
-- [ ] Per-user IPv6 addresses from the VM's range (soju can bind each user to its own address), to stay under per-IP connection limits; check how each network counts IPv6
+- [ ] soju on the VM for a few test accounts, connected to DALnet and EFnet (install.sh sets up soju 0.11.1 on port 6698, logins are IRCage accounts limited to a testers list, 3 networks per user; still to run on the VM and try DALnet and EFnet)
+- [ ] Per-user IPv6 addresses from the VM's range (soju can bind each user to its own address), to stay under per-IP connection limits; check how each network counts IPv6 (`upstream-user-ip` with the VM's /96; still to check Google Cloud delivers the whole range)
 - [ ] Ask DALnet about a session-limit exception; find EFnet servers that accept bouncer connections
 - [ ] Measure memory per user and how reliably connections stay up
 

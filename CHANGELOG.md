@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Bouncer trial (server).** `install.sh` now sets up soju on
+  irc.ircage.com:6698 for a few testers to stay online on DALnet and
+  EFnet: they sign in with their IRCage account (checked by the push relay
+  on the loopback address, testers list only), each from their own IPv6
+  address, with at most 3 networks. The app needs no change; it already
+  supports soju. Setup and what to measure: docs/bouncer-trial.md.
 - **Quiet hours.** Settings → Notifications → Quiet hours: no
   notifications between two times you choose (10 PM to 7 AM to start);
   the messages wait in the app.

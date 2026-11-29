@@ -21,6 +21,9 @@
 #   - the push relay (server/push-relay) on https://$PUSH_DOMAIN, as the
 #     systemd service `ircage-push`; it sends pushes once the Firebase key
 #     is at /etc/ircage-push/firebase-service-account.json (docs/push.md)
+#   - the bouncer trial: soju $SOJU_VERSION on port 6698 as the service
+#     `soju`, logins checked against IRCage accounts, each user on their own
+#     IPv6 address (docs/bouncer-trial.md)
 #
 # Settings (environment variables; asked for when missing):
 #   DOMAIN            irc.ircage.com
@@ -31,9 +34,16 @@
 #   ALERT_TO          where alerts go (your own address)
 #   OPER_PASSWORD     password for /OPER admin (only asked the first time)
 #   SSH_FROM          optional: only allow SSH from this address or range
+#   BOUNCER_IPV6_RANGE optional: the IPv6 range for bouncer users (found
+#                     from Google Cloud's metadata otherwise)
 set -euo pipefail
 
 ERGO_VERSION=2.19.1
+# The bouncer trial: soju, built with this Go (checksum from go.dev/dl).
+SOJU_VERSION=0.11.1
+SOJU_COMMIT=7690ac91c9da6874796b822a47160dba3fc39dcb
+GO_VERSION=1.26.11
+GO_SHA256=9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -165,6 +175,7 @@ fi
 ufw allow 80/tcp >/dev/null
 ufw allow 443/tcp >/dev/null
 ufw allow 6697/tcp >/dev/null
+ufw allow 6698/tcp >/dev/null
 ufw --force enable >/dev/null
 
 echo "== Certificate for $DOMAIN"
@@ -260,6 +271,80 @@ systemctl restart ircage-push
 [ -f "$FIREBASE_KEY" ] ||
   echo "Note: no Firebase key yet; the push relay runs, but pushes wait for $FIREBASE_KEY (docs/push.md)."
 
+echo "== Bouncer trial (soju $SOJU_VERSION)"
+# Built from source (soju has no binary releases), with a pinned Go and
+# soju's tag checked against its commit. Rebuilt only when the version
+# changes.
+apt-get install -y -q gcc libc6-dev libsqlite3-dev git
+id soju >/dev/null 2>&1 || useradd --system --home /var/lib/soju --shell /usr/sbin/nologin soju
+install -d -o soju -g soju -m 750 /var/lib/soju
+install -d -m 755 /etc/soju /etc/soju/tls
+if [ "$(cat /usr/local/lib/soju-version 2>/dev/null)" != "$SOJU_VERSION" ]; then
+  [ "$(uname -m)" = x86_64 ] || { echo "The soju build here is for x86_64 only" >&2; exit 1; }
+  TMP=$(mktemp -d)
+  curl -fsSL -o "$TMP/go.tar.gz" "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz"
+  echo "$GO_SHA256  $TMP/go.tar.gz" | sha256sum -c -
+  tar -xzf "$TMP/go.tar.gz" -C "$TMP"
+  git clone -q --depth 1 --branch "v$SOJU_VERSION" https://codeberg.org/emersion/soju.git "$TMP/soju"
+  [ "$(git -C "$TMP/soju" rev-parse HEAD)" = "$SOJU_COMMIT" ] ||
+    { echo "soju v$SOJU_VERSION isn't commit $SOJU_COMMIT" >&2; exit 1; }
+  # One package at a time: the e2-micro has 1 GB of memory (and the swap).
+  (cd "$TMP/soju" && PATH="$TMP/go/bin:$PATH" GOPATH="$TMP/gopath" GOCACHE="$TMP/gocache" \
+    GOFLAGS="-tags=libsqlite3 -p=1" make soju >/dev/null)
+  install -m 755 "$TMP/soju/soju" "$TMP/soju/sojuctl" "$TMP/soju/sojudb" /usr/local/bin/
+  echo "$SOJU_VERSION" >/usr/local/lib/soju-version
+  rm -rf "$TMP"
+fi
+SOJU_HOOK=/etc/letsencrypt/renewal-hooks/deploy/soju.sh
+cat >"$SOJU_HOOK" <<HOOKEOF
+#!/bin/sh
+# Copies the renewed certificate for $DOMAIN where soju reads it, then reloads soju.
+install -m 640 -o root -g soju /etc/letsencrypt/live/$DOMAIN/fullchain.pem /etc/soju/tls/fullchain.pem
+install -m 640 -o root -g soju /etc/letsencrypt/live/$DOMAIN/privkey.pem /etc/soju/tls/privkey.pem
+systemctl reload soju 2>/dev/null || true
+HOOKEOF
+chmod 755 "$SOJU_HOOK"
+"$SOJU_HOOK"
+# Per-user IPv6 addresses: the VM's external range (Google Cloud gives a
+# /96), unless BOUNCER_IPV6_RANGE says otherwise.
+if [ -z "${BOUNCER_IPV6_RANGE:-}" ]; then
+  META=http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0
+  V6=$(curl -fs -H 'Metadata-Flavor: Google' "$META/external-ipv6" 2>/dev/null || true)
+  V6_LEN=$(curl -fs -H 'Metadata-Flavor: Google' "$META/external-ipv6-prefix-length" 2>/dev/null || true)
+  if [ -n "$V6" ] && [ -n "$V6_LEN" ]; then
+    BOUNCER_IPV6_RANGE=$(python3 -c "import ipaddress,sys; print(ipaddress.ip_network(sys.argv[1], strict=False))" "$V6/$V6_LEN")
+  fi
+fi
+if [ -n "${BOUNCER_IPV6_RANGE:-}" ]; then
+  sed "s|@IPV6_RANGE@|$BOUNCER_IPV6_RANGE|g" "$HERE/../soju/ircage-ipv6-range.service" \
+    >/etc/systemd/system/ircage-ipv6-range.service
+  systemctl daemon-reload
+  systemctl enable ircage-ipv6-range >/dev/null
+  systemctl restart ircage-ipv6-range
+  UPSTREAM_USER_IP="upstream-user-ip $BOUNCER_IPV6_RANGE"
+else
+  echo "Note: no IPv6 range found; bouncer users all share the server's address (docs/bouncer-trial.md)."
+  UPSTREAM_USER_IP="# upstream-user-ip: no IPv6 range on this server"
+fi
+DOMAIN="$DOMAIN" UPSTREAM_USER_IP="$UPSTREAM_USER_IP" python3 - "$HERE/../soju/config.in" /etc/soju/config <<'PY'
+import os, sys
+s = open(sys.argv[1]).read()
+s = s.replace("@DOMAIN@", os.environ["DOMAIN"]).replace("@UPSTREAM_USER_IP@", os.environ["UPSTREAM_USER_IP"])
+open(sys.argv[2], "w").write(s)
+PY
+chown root:soju /etc/soju/config
+chmod 640 /etc/soju/config
+# Testers: one IRCage name per line (docs/bouncer-trial.md). Read by the
+# push relay on every login, so editing it needs no restart.
+[ -f /etc/ircage-push/bouncer-testers ] ||
+  printf '# IRCage names that may use the bouncer trial, one per line.\n' >/etc/ircage-push/bouncer-testers
+chown root:ircage-push /etc/ircage-push/bouncer-testers
+chmod 640 /etc/ircage-push/bouncer-testers
+cp "$HERE/../soju/soju.service" /etc/systemd/system/soju.service
+systemctl daemon-reload
+systemctl enable soju >/dev/null
+systemctl restart soju
+
 echo "== Backups and alerts"
 install -m 755 "$HERE/ircage-backup" /usr/local/bin/ircage-backup
 install -m 755 "$HERE/ircage-alerts" /usr/local/bin/ircage-alerts
@@ -280,6 +365,7 @@ if systemctl is-active --quiet ergo; then
   echo "Done. $DOMAIN is running Ergo $ERGO_VERSION on port 6697."
   $FIRST_INSTALL && echo "Operator login: /OPER admin <the password you chose>"
   echo "Push relay: https://$PUSH_DOMAIN ($(systemctl is-active ircage-push))"
+  echo "Bouncer trial: $DOMAIN:6698 ($(systemctl is-active soju)), ${BOUNCER_IPV6_RANGE:-no IPv6 range}"
   echo "Logs: journalctl -u ergo -f (and -u ircage-push)"
 else
   echo "Ergo didn't start; see: journalctl -u ergo -n 50" >&2

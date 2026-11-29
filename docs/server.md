@@ -67,7 +67,8 @@ In the Google Cloud console (or with `gcloud`):
   **e2-micro**, boot disk **Debian 12**, **30 GB standard persistent disk**.
 - **VPC network → IP addresses**: reserve a static external IP and attach
   it to the VM.
-- **VPC network → Firewall**: allow TCP **80, 443, 6697** from anywhere
+- **VPC network → Firewall**: allow TCP **80, 443, 6697** (and **6698**
+  for the bouncer trial, over IPv4 and IPv6: [bouncer-trial.md](bouncer-trial.md)) from anywhere
   (SSH 22 is allowed by default). The VM's own firewall (`ufw`) is set up
   by the script as well.
 - **Snapshots → Create snapshot schedule**: daily, keep 7 days, attached
