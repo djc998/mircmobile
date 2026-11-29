@@ -102,3 +102,63 @@ export function parse(line) {
   const command = params.shift();
   return command ? { source, command: command.toUpperCase(), params } : null;
 }
+
+/// Whether `password` is right for `account`, checked with SASL PLAIN over
+/// a short connection that never finishes registering. False for a wrong
+/// password or an unconfirmed account; rejects when the server can't be
+/// reached or doesn't answer.
+export function checkLogin(account, password, { host = '127.0.0.1', port = 6667, timeout = 10_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host, port });
+    let buffer = '';
+    let done = false;
+    const finish = (error, ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        socket.end('QUIT\r\n');
+      } catch {
+        // already closed
+      }
+      socket.destroy();
+      if (error) reject(error);
+      else resolve(ok);
+    };
+    const timer = setTimeout(() => finish(new Error('No answer to SASL')), timeout);
+    const send = (line) => socket.write(`${line}\r\n`);
+
+    socket.setEncoding('utf8');
+    socket.on('connect', () => {
+      send('CAP LS 302');
+      send('CAP REQ :sasl');
+      const nick = `auth${crypto.randomBytes(4).toString('hex')}`;
+      send(`NICK ${nick}`);
+      send(`USER ${nick} 0 * :IRCage login check`);
+    });
+    socket.on('data', (chunk) => {
+      buffer += chunk;
+      let end;
+      while ((end = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, end).replace(/\r$/, '');
+        buffer = buffer.slice(end + 1);
+        const m = parse(line);
+        if (!m) continue;
+        if (m.command === 'PING') send(`PONG :${m.params.at(-1) ?? ''}`);
+        else if (m.command === 'CAP' && m.params[1] === 'ACK') send('AUTHENTICATE PLAIN');
+        else if (m.command === 'CAP' && m.params[1] === 'NAK') finish(new Error('No SASL'));
+        else if (m.command === 'AUTHENTICATE' && m.params[0] === '+') {
+          // SASL sends at most 400 bytes a line; a full line is followed
+          // by another (empty: "+").
+          const plain = Buffer.from(`\0${account}\0${password}`, 'utf8').toString('base64');
+          for (let i = 0; i < plain.length; i += 400) send(`AUTHENTICATE ${plain.slice(i, i + 400)}`);
+          if (plain.length % 400 === 0) send('AUTHENTICATE +');
+        } else if (m.command === '903') finish(null, true);
+        else if (m.command === '904' || m.command === '905') finish(null, false);
+        else if (m.command === 'ERROR') finish(new Error(m.params.at(-1) ?? 'closed'));
+      }
+    });
+    socket.on('error', (e) => finish(e));
+    socket.on('close', () => finish(new Error('Connection closed')));
+  });
+}

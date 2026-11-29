@@ -10,12 +10,16 @@
 //   FIREBASE_KEY      the Firebase service account JSON file
 //   IRC_HOST, IRC_PORT the IRC server's local plaintext port (127.0.0.1:6667),
 //                     for the account help routes
+//   INTERNAL_PORT     loopback-only port for soju's login checks (8090)
+//   BOUNCER_TESTERS   the bouncer trial's testers file
+//                     (/etc/ircage-push/bouncer-testers; docs/bouncer-trial.md)
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { makeFcmSender } from './src/fcm.js';
 import { createAccountHelp } from './src/account.js';
-import { askNickServ } from './src/nickserv.js';
+import { createBouncerAuth, readTesters } from './src/bouncer.js';
+import { askNickServ, checkLogin } from './src/nickserv.js';
 import { createRelay } from './src/relay.js';
 import { FileStore } from './src/store.js';
 
@@ -32,22 +36,31 @@ if (env.FIREBASE_KEY && fs.existsSync(env.FIREBASE_KEY)) {
   console.error('Warning: FIREBASE_KEY is not set or missing; pushes will fail.');
 }
 
+// The IRC server's local plaintext port (no account needed from here).
+const irc = { host: env.IRC_HOST ?? '127.0.0.1', port: Number(env.IRC_PORT ?? 6667) };
 const handle = createRelay({
   store,
   send,
   publicUrl: env.PUBLIC_URL ?? 'https://push.ircage.com',
   network: env.NETWORK ?? 'irc.ircage.com',
-  accountHelp: createAccountHelp({
-    ask: (command) =>
-      askNickServ(command, {
-        host: env.IRC_HOST ?? '127.0.0.1',
-        port: Number(env.IRC_PORT ?? 6667),
-      }),
-  }),
+  accountHelp: createAccountHelp({ ask: (command) => askNickServ(command, irc) }),
   vapidKeys: (env.VAPID_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
 });
 
-async function onRequest(req, res) {
+const testersFile = env.BOUNCER_TESTERS ?? '/etc/ircage-push/bouncer-testers';
+const bouncerAuth = createBouncerAuth({
+  checkLogin: (account, password) => checkLogin(account, password, irc),
+  testers: () => {
+    try {
+      return readTesters(fs.readFileSync(testersFile, 'utf8'));
+    } catch {
+      return new Set();
+    }
+  },
+});
+
+/** Node's request as a standard Request, for [handler]. */
+const serve = (handler) => async (req, res) => {
   try {
     const chunks = [];
     for await (const c of req) chunks.push(c);
@@ -56,14 +69,15 @@ async function onRequest(req, res) {
       headers: req.headers,
       body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks),
     });
-    const response = await handle(request, { address: req.socket.remoteAddress });
+    const response = await handler(request, { address: req.socket.remoteAddress });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (e) {
     console.error(e);
     res.writeHead(500).end();
   }
-}
+};
+const onRequest = serve(handle);
 
 const port = Number(env.PORT ?? 443);
 const server =
@@ -74,6 +88,12 @@ const server =
       )
     : http.createServer(onRequest);
 server.listen(port, () => console.log(`Push relay listening on ${port}`));
+
+// Loopback only: soju's login checks.
+const internalPort = Number(env.INTERNAL_PORT ?? 8090);
+http
+  .createServer(serve(bouncerAuth))
+  .listen(internalPort, '127.0.0.1', () => console.log(`Login checks on 127.0.0.1:${internalPort}`));
 
 // Forget devices that haven't been used in 60 days.
 setInterval(() => store.sweep(Date.now(), 60 * 24 * 3600_000), 24 * 3600_000).unref();

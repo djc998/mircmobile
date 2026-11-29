@@ -23,6 +23,9 @@ warn() { # key, message
 }
 
 systemctl is-active --quiet ergo || warn ergo "Ergo is not running (systemctl status ergo)."
+if systemctl is-enabled --quiet soju 2>/dev/null; then
+  systemctl is-active --quiet soju || warn soju "The bouncer (soju) is not running (systemctl status soju)."
+fi
 
 mem=$(free | awk '/^Mem:/ { printf "%d", ($2 - $7) * 100 / $2 }')
 [ "$mem" -ge 80 ] && warn memory "Memory is ${mem}% used. Time to plan the move to a bigger server (docs/server.md)."

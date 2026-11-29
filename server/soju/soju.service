@@ -1,0 +1,30 @@
+# The bouncer trial (soju; docs/bouncer-trial.md). Installed by
+# server/irc/install.sh as /etc/systemd/system/soju.service.
+[Unit]
+Description=IRCage bouncer trial (soju)
+After=network-online.target ergo.service ircage-push.service ircage-ipv6-range.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=soju
+Group=soju
+ExecStart=/usr/local/bin/soju -config /etc/soju/config
+# soju reloads its config and TLS certificate on SIGHUP.
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+# The admin socket for sojuctl: /run/soju/admin.
+RuntimeDirectory=soju
+LimitNOFILE=8192
+MemoryMax=250M
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/soju
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
