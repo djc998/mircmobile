@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Bouncer networks list (server).** The outside networks the bouncer
+  offers (DALnet, EFnet with a pinned certificate, Undernet marked not
+  encrypted) are in `server/soju/networks.json`, served at
+  `push.ircage.com/v1/bouncer/networks` for the app's coming one-tap
+  picker. A daily check emails when one stops answering or a pinned
+  certificate changes; `ircage-bouncer-networks repin` pins the new one
+  for every user. Needs `install.sh` run again.
 - **Edit or remove a network you added, from chat** (iOS, Android, macOS):
   **Edit** in the network's menu (You → ⋮) and in its server info sheet
   opens the same form as the welcome screen, to change the server, port,

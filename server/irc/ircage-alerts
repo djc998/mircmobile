@@ -3,6 +3,8 @@
 # or disk over 80%, or this month's outbound traffic past 800 MB (Google's
 # free tier includes about 1 GB a month; more is billed). Each warning is
 # sent at most once a day. Runs every 15 minutes from cron (install.sh).
+# `ircage-alerts bouncer-networks` (daily) checks the bouncer's outside
+# networks instead: each answers, and pinned certificates haven't changed.
 # Settings come from /etc/ircage/alerts.env.
 set -euo pipefail
 . /etc/ircage/alerts.env
@@ -21,6 +23,14 @@ warn() { # key, message
       --mail-from "$ALERT_FROM" --mail-rcpt "$ALERT_TO" --upload-file - ||
     rm -f "$mark"
 }
+
+if [ "${1:-}" = bouncer-networks ]; then
+  if ! problems=$(/usr/local/bin/ircage-bouncer-networks check 2>&1); then
+    warn bouncer-networks "Bouncer networks need attention (docs/bouncer-trial.md):
+$problems"
+  fi
+  exit 0
+fi
 
 systemctl is-active --quiet ergo || warn ergo "Ergo is not running (systemctl status ergo)."
 if systemctl is-enabled --quiet soju 2>/dev/null; then

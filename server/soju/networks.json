@@ -1,0 +1,35 @@
+{
+  "_comment": "Outside networks the IRCage bouncer offers (docs/bouncer-trial.md). Served by the push relay at /v1/bouncer/networks. certfp pins a self-signed certificate (SHA-512); re-pinned fingerprints on the server live in /etc/ircage-push/bouncer-pins.json. Checked Nov 29, 2026.",
+  "networks": [
+    {
+      "id": "dalnet",
+      "name": "DALnet",
+      "description": "One of the oldest networks, with nickname and room registration.",
+      "host": "ipv6.dal.net",
+      "port": 6697,
+      "tls": true,
+      "ipv6": true,
+      "certfp": null
+    },
+    {
+      "id": "efnet",
+      "name": "EFnet",
+      "description": "The original IRC network. No nickname registration.",
+      "host": "irc.underworld.no",
+      "port": 9999,
+      "tls": true,
+      "ipv6": true,
+      "certfp": "C4:F6:41:73:EE:5F:CE:2E:BD:66:B3:68:8E:50:64:B6:9C:EF:3C:61:DB:6D:7F:71:04:1F:94:44:B2:E2:5D:02:E4:4A:0B:AB:39:71:C0:0F:EF:A9:21:39:DE:AF:58:F6:1E:11:9D:0F:88:AE:87:B7:F0:1A:35:A0:57:9D:3A:54"
+    },
+    {
+      "id": "undernet",
+      "name": "Undernet",
+      "description": "A large, long-running network. Undernet has no encrypted connections.",
+      "host": "irc.undernet.org",
+      "port": 6667,
+      "tls": false,
+      "ipv6": false,
+      "certfp": null
+    }
+  ]
+}
