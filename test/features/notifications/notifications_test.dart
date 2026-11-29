@@ -276,4 +276,69 @@ void main() {
     expect(find.textContaining('bouncer such as soju'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('quiet hours: nothing is shown, the messages wait', (
+    tester,
+  ) async {
+    await start(tester);
+    final now = DateTime.now();
+    final minute = now.hour * 60 + now.minute;
+    container
+        .read(notificationSettingsProvider.notifier)
+        .setQuietHours(
+          enabled: true,
+          start: (minute + 1440 - 1) % 1440,
+          end: (minute + 2) % 1440,
+        );
+    await background(tester);
+    await server(tester, ':bob!b@h PRIVMSG me :hi');
+    expect(notifier.shown, isEmpty);
+
+    container
+        .read(notificationSettingsProvider.notifier)
+        .setQuietHours(enabled: false);
+    await server(tester, ':bob!b@h PRIVMSG me :still there?');
+    expect(notifier.shown, hasLength(1));
+    await foreground(tester);
+  });
+
+  testWidgets('Settings → Notifications: quiet hours and their times', (
+    tester,
+  ) async {
+    await start(tester);
+    unawaited(container.read(routerProvider).push('/settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('From'), findsNothing);
+    await tester.tap(find.text('Quiet hours'));
+    await tester.pumpAndSettle();
+    expect(container.read(notificationSettingsProvider).quiet, isTrue);
+    expect(
+      find.text(
+        'No notifications from 10:00 PM to 7:00 AM. Messages wait in the app.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('From'), findsOneWidget);
+    expect(find.text('To'), findsOneWidget);
+  });
+
+  test('quiet hours past midnight and within a day', () {
+    const night = NotificationSettings(quiet: true);
+    expect(night.isQuiet(DateTime(2026, 11, 29, 21, 59)), isFalse);
+    expect(night.isQuiet(DateTime(2026, 11, 29, 22)), isTrue);
+    expect(night.isQuiet(DateTime(2026, 11, 30, 3)), isTrue);
+    expect(night.isQuiet(DateTime(2026, 11, 30, 7)), isFalse);
+    const lunch = NotificationSettings(
+      quiet: true,
+      quietStart: 12 * 60,
+      quietEnd: 13 * 60,
+    );
+    expect(lunch.isQuiet(DateTime(2026, 11, 29, 12, 30)), isTrue);
+    expect(lunch.isQuiet(DateTime(2026, 11, 29, 13)), isFalse);
+    expect(lunch.isQuiet(DateTime(2026, 11, 29, 23)), isFalse);
+    expect(
+      const NotificationSettings().isQuiet(DateTime(2026, 11, 29, 23)),
+      isFalse,
+    );
+  });
 }

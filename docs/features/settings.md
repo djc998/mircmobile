@@ -9,7 +9,8 @@ Grouped lists, like the system settings:
 - **Look:** Appearance (theme, accent, density, message font, text size;
   see [appearance.md](appearance.md)).
 - **Notifications** (iOS, Android, macOS): private messages and mentions
-  while the app is in the background; on Android, **Stay connected in
+  while the app is in the background, and **Quiet hours** (from and to);
+  on Android, **Stay connected in
   the background**; on iOS, a note that staying online needs a bouncer
   ([background.md](background.md)).
 - **Safety:** hide offensive words; hide adult rooms in Discover

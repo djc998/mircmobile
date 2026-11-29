@@ -340,7 +340,8 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 - [x] Firebase setup for iOS (APNs key) and Android; the relay live on push.ircage.com
 - [x] `WEBPUSH REGISTER` on every connect; notification tap opens the right chat (the app, [docs/push.md](../push.md))
 - [ ] Push checked on a real iPhone (done, Nov 28) and Android phone
-- [ ] Mute, quiet hours, highlight words
+- [x] Mute and quiet hours, also while the app is closed (the app sends them to the relay, which drops those pushes; [docs/push.md](../push.md))
+- Highlight words: not through push (Ergo pushes only private messages and nickname mentions); they would need the server to push every message
 
 **M4 — Moderation and compliance**
 

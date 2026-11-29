@@ -42,7 +42,8 @@ server, with its own Let's Encrypt certificate for push.ircage.com.
 | `server.js` | HTTPS; settings from `/etc/ircage/push.env` |
 
 What it keeps per device: the Firebase token, the subscription's keys, the
-platform, and when it was created and last used. Devices unused for 60 days
+platform, when it was created and last used, and the device's muted
+IRCage chats and quiet hours. Devices unused for 60 days
 are forgotten. Messages are never stored or logged. Registration is limited
 to 30 an hour per address.
 
@@ -152,9 +153,17 @@ app builds and works, just without push notifications.
   push (`PING webpush`) to the relay before it accepts. With Settings →
   Notifications → Messages off it sends `WEBPUSH UNREGISTER` instead, at
   once and on every connect. A new token registers again.
-- **Muted rooms:** muting is kept in the app, so the server doesn't know
-  about it: a mention in a muted room on IRCage still comes as a push
-  while the app is closed (M3's "Mute, quiet hours" item).
+- **Muted chats and quiet hours:** both are kept in the app, and the IRC
+  server knows nothing of them, so the app sends them to the relay
+  (`POST /v1/preferences`: the muted IRCage rooms and private chats, and
+  quiet hours as minutes after local midnight with the device's UTC
+  offset) on every connect and whenever they change. The relay accepts
+  those pushes from Ergo (201) and shows nothing (`src/preferences.js`).
+  The offset is sent again on every connect, so a daylight-saving change
+  counts from the next time the app connects. While the app is open in
+  the background its own notifications follow the same settings.
+- **Highlight words:** not possible through push: Ergo pushes only
+  private messages and mentions of the nickname.
 - **Only IRCage:** the relay accepts pushes signed by IRCage's server key
   alone, so other networks and soju bouncers aren't registered (later:
   the relay could accept a bouncer's key too).

@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Quiet hours.** Settings → Notifications → Quiet hours: no
+  notifications between two times you choose (10 PM to 7 AM to start);
+  the messages wait in the app.
+- **Muted chats stay quiet on IRCage with the app closed**, and so do quiet
+  hours: the app tells the push service, which leaves those out. Before,
+  a mention in a muted room still came as a push. The server needs
+  `install.sh` run again.
 - **Forgot your IRCage password?** Reset it in the app: enter your name, get
   a code by email, paste it (or the whole line from the email) with a new
   password, and you're signed in. It used to say to email support.

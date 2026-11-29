@@ -9,6 +9,9 @@
 //                         Signing out: the device's subscription is
 //                         deleted, so the IRC server's next push to it
 //                         gets 404 and the server drops it too.
+//   POST /v1/preferences  {"token", "muted", "quiet"} -> 200, or 404 when the
+//                         device isn't registered: what not to push to it
+//                         (preferences.js)
 //   POST /v1/push/<id>    Web Push from the IRC server (VAPID-signed,
 //                         encrypted) -> 201, or 404 when the device is gone
 //                         (the IRC server then drops the subscription)
@@ -17,10 +20,14 @@
 import crypto from 'node:crypto';
 import { decrypt, newSubscriptionKeys, verifyVapid } from './webpush.js';
 import { notificationFor } from './notification.js';
+import { readPreferences, silenced } from './preferences.js';
 
 const ID = /^[A-Za-z0-9_-]{22}$/;
 const MAX_BODY = 8 * 1024;
 const REGISTER_LIMIT = 30; // per address per hour
+// Sent on every connect and every mute change; a muted list can be long.
+const PREFERENCES_LIMIT = 300;
+const MAX_PREFERENCES = 40 * 1024;
 
 export function createRelay({
   store,
@@ -32,14 +39,16 @@ export function createRelay({
   now = () => Date.now(),
 }) {
   const origin = new URL(publicUrl).origin;
-  const registrations = new Map(); // address -> [times]
+  const registrations = new Map(); // `${kind}:${address}` -> [times]
 
-  function limited(address) {
+  function limited(address, kind = 'register', limit = REGISTER_LIMIT) {
+    const key = `${kind}:${address}`;
     const t = now();
-    const recent = (registrations.get(address) ?? []).filter((x) => t - x < 3600_000);
+    const recent = (registrations.get(key) ?? []).filter((x) => t - x < 3600_000);
     recent.push(t);
-    registrations.set(address, recent);
-    return recent.length > REGISTER_LIMIT;
+    registrations.set(key, recent);
+    if (registrations.size > 50_000) registrations.clear();
+    return recent.length > limit;
   }
 
   async function register(request, address) {
@@ -92,6 +101,26 @@ export function createRelay({
     return json({ forgotten: Boolean(sub) });
   }
 
+  async function preferences(request, address) {
+    if (limited(address, 'preferences', PREFERENCES_LIMIT)) {
+      return json({ error: 'Too many requests' }, 429);
+    }
+    let body;
+    try {
+      body = JSON.parse(await readLimited(request, MAX_PREFERENCES));
+    } catch {
+      return json({ error: 'Expected JSON' }, 400);
+    }
+    const token = typeof body?.token === 'string' ? body.token.trim() : '';
+    const prefs = readPreferences(body);
+    if (!prefs) return json({ error: 'Invalid preferences' }, 400);
+    const sub = token ? store.findByToken(token) : null;
+    if (!sub) return json({ error: 'Unknown device' }, 404);
+    sub.prefs = prefs;
+    store.put(sub);
+    return json({ ok: true });
+  }
+
   async function push(request, id) {
     const sub = ID.test(id) ? store.get(id) : null;
     if (!sub) return new Response('Unknown subscription', { status: 404 });
@@ -117,6 +146,10 @@ export function createRelay({
     store.put(sub);
     const note = notificationFor(line, { network });
     if (!note) return new Response(null, { status: 201 });
+    // Muted, or quiet hours: accepted, not shown (the app has it).
+    if (silenced(sub.prefs, note.data.conversation, now())) {
+      return new Response(null, { status: 201 });
+    }
     const result = await send(sub.fcmToken, note);
     if (result === 'gone') {
       store.delete(sub.id);
@@ -133,6 +166,9 @@ export function createRelay({
     if (request.method === 'POST' && url.pathname === '/v1/register') {
       return register(request, address);
     }
+    if (request.method === 'POST' && url.pathname === '/v1/preferences') {
+      return preferences(request, address);
+    }
     if (request.method === 'POST' && url.pathname === '/v1/unregister') {
       return unregister(request, address);
     }
@@ -144,9 +180,9 @@ export function createRelay({
   };
 }
 
-async function readLimited(request) {
+async function readLimited(request, max = MAX_BODY) {
   const text = await request.text();
-  if (text.length > MAX_BODY) throw new Error('Too large');
+  if (text.length > max) throw new Error('Too large');
   return text;
 }
 
