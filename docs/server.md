@@ -88,6 +88,8 @@ gcloud compute firewall-rules create ircage-irc --target-tags=irc \
 - `irc.ircage.com` → A record with the VM's IP, **DNS only (grey cloud)**.
   Cloudflare's proxy can't carry IRC.
 - `push.ircage.com` → the same IP (for M3; can be proxied later).
+- `bouncer.ircage.com` → the same IP, **DNS only** (the bouncer trial:
+  [bouncer-trial.md](bouncer-trial.md)).
 
 ### 3. Email sender
 

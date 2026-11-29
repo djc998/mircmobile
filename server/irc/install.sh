@@ -34,6 +34,7 @@
 #   ALERT_TO          where alerts go (your own address)
 #   OPER_PASSWORD     password for /OPER admin (only asked the first time)
 #   SSH_FROM          optional: only allow SSH from this address or range
+#   BOUNCER_DOMAIN    optional: the bouncer's name (bouncer.<domain>)
 #   BOUNCER_IPV6_RANGE optional: the IPv6 range for bouncer users (found
 #                     from Google Cloud's metadata otherwise)
 set -euo pipefail
@@ -71,6 +72,9 @@ ask() { # variable, prompt, [secret]
 
 DOMAIN="${DOMAIN:-irc.ircage.com}"
 PUSH_DOMAIN="${PUSH_DOMAIN:-push.${DOMAIN#*.}}"
+# The bouncer has a name of its own: the app keys networks by host name and
+# treats irc.ircage.com as IRCage's own server.
+BOUNCER_DOMAIN="${BOUNCER_DOMAIN:-bouncer.${DOMAIN#*.}}"
 # Running again: reuse the answers from last time (the environment wins).
 if [ -f /etc/ircage/alerts.env ]; then
   saved() { (. /etc/ircage/alerts.env && printf '%s' "${!1:-}"); }
@@ -299,12 +303,20 @@ if [ "$(cat /usr/local/lib/soju-version 2>/dev/null)" != "$SOJU_VERSION" ]; then
   echo "$SOJU_VERSION" >/usr/local/lib/soju-version
   rm -rf "$TMP"
 fi
+# Its own certificate, once $BOUNCER_DOMAIN's DNS record points here (with
+# the Let's Encrypt account made for the others). Until then, irc's.
+if [ ! -d "/etc/letsencrypt/live/$BOUNCER_DOMAIN" ]; then
+  certbot certonly --standalone --non-interactive --agree-tos -d "$BOUNCER_DOMAIN" >/dev/null 2>&1 ||
+    echo "Note: no certificate for $BOUNCER_DOMAIN yet; add its DNS record and run this again (docs/bouncer-trial.md)."
+fi
+SOJU_CERT=$DOMAIN
+[ -d "/etc/letsencrypt/live/$BOUNCER_DOMAIN" ] && SOJU_CERT=$BOUNCER_DOMAIN
 SOJU_HOOK=/etc/letsencrypt/renewal-hooks/deploy/soju.sh
 cat >"$SOJU_HOOK" <<HOOKEOF
 #!/bin/sh
-# Copies the renewed certificate for $DOMAIN where soju reads it, then reloads soju.
-install -m 640 -o root -g soju /etc/letsencrypt/live/$DOMAIN/fullchain.pem /etc/soju/tls/fullchain.pem
-install -m 640 -o root -g soju /etc/letsencrypt/live/$DOMAIN/privkey.pem /etc/soju/tls/privkey.pem
+# Copies the renewed certificate for $SOJU_CERT where soju reads it, then reloads soju.
+install -m 640 -o root -g soju /etc/letsencrypt/live/$SOJU_CERT/fullchain.pem /etc/soju/tls/fullchain.pem
+install -m 640 -o root -g soju /etc/letsencrypt/live/$SOJU_CERT/privkey.pem /etc/soju/tls/privkey.pem
 systemctl reload soju 2>/dev/null || true
 HOOKEOF
 chmod 755 "$SOJU_HOOK"
@@ -334,7 +346,7 @@ else
   echo "Note: no IPv6 range found; bouncer users all share the server's address (docs/bouncer-trial.md)."
   UPSTREAM_USER_IP="# upstream-user-ip: no IPv6 range on this server"
 fi
-DOMAIN="$DOMAIN" UPSTREAM_USER_IP="$UPSTREAM_USER_IP" python3 - "$HERE/../soju/config.in" /etc/soju/config <<'PY'
+DOMAIN="$SOJU_CERT" UPSTREAM_USER_IP="$UPSTREAM_USER_IP" python3 - "$HERE/../soju/config.in" /etc/soju/config <<'PY'
 import os, sys
 s = open(sys.argv[1]).read()
 s = s.replace("@DOMAIN@", os.environ["DOMAIN"]).replace("@UPSTREAM_USER_IP@", os.environ["UPSTREAM_USER_IP"])
@@ -373,7 +385,7 @@ if systemctl is-active --quiet ergo; then
   echo "Done. $DOMAIN is running Ergo $ERGO_VERSION on port 6697."
   $FIRST_INSTALL && echo "Operator login: /OPER admin <the password you chose>"
   echo "Push relay: https://$PUSH_DOMAIN ($(systemctl is-active ircage-push))"
-  echo "Bouncer trial: $DOMAIN:6698 ($(systemctl is-active soju)), ${BOUNCER_IPV6_RANGE:-no IPv6 range}"
+  echo "Bouncer trial: $SOJU_CERT:6698 ($(systemctl is-active soju)), ${BOUNCER_IPV6_RANGE:-no IPv6 range}"
   echo "Logs: journalctl -u ergo -f (and -u ircage-push)"
 else
   echo "Ergo didn't start; see: journalctl -u ergo -n 50" >&2

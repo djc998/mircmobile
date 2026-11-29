@@ -8,7 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Bouncer trial (server).** `install.sh` now sets up soju on
-  irc.ircage.com:6698 for a few testers to stay online on DALnet and
+  bouncer.ircage.com:6698 (its own name, so the app doesn't take it for
+  IRCage's own server) for a few testers to stay online on DALnet and
   EFnet: they sign in with their IRCage account (checked by the push relay
   on the loopback address, testers list only), each from their own IPv6
   address, with at most 3 networks. The app needs no change; it already
