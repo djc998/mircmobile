@@ -317,6 +317,18 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
                     onCreate: () => context.push('/ircage'),
                     onSignIn: () => context.push('/ircage?mode=signin'),
                   ),
+                  if (ref.watch(ircageAccountRepositoryProvider).accountName !=
+                      null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.cloud_done_outlined),
+                        label: const Text(
+                          'Stay online on DALnet, EFnet and more',
+                        ),
+                        onPressed: () => context.push('/stay-online'),
+                      ),
+                    ),
                   const SizedBox(height: 24),
                   Semantics(
                     header: true,

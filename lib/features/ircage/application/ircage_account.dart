@@ -12,6 +12,7 @@ import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
+import 'package:irc_client/features/ircage/application/ircage_bouncer.dart';
 import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 
 class IrcageCredentials {
@@ -105,6 +106,12 @@ Future<void> signOutIrcage(WidgetRef ref) async {
         .read(savedConnectionRepositoryProvider)
         .removeNetwork(ircageNetwork.host);
   }
+  // The bouncer signs in with the same account: it closes too (it keeps
+  // you on its networks on the server, until you remove them there).
+  if (ref.read(chatControllerProvider).networks.containsKey(ircageBouncerId)) {
+    await controller.removeNetwork(ircageBouncerId);
+  }
+  await forgetBouncerUsed(ref.read(keyValueStoreProvider));
   await ref.read(ircageAccountRepositoryProvider).forget();
 }
 
@@ -144,4 +151,8 @@ Future<void> openIrcage(WidgetRef ref, IrcageCredentials c) async {
       ? ref.read(roomPrefsProvider).favoritesFor(ircageNetwork.host)
       : const <String>[];
   unawaited(controller.connect(ircageConfig(c, favorites: favorites)));
+  // The bouncer comes back with IRCage once it's been used here.
+  if (bouncerUsed(ref.read(keyValueStoreProvider))) {
+    unawaited(connectBouncer(ref.read(chatControllerProvider), controller, c));
+  }
 }

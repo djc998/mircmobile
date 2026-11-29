@@ -171,7 +171,8 @@ without typing commands (planned below).
 Testers typed commands and fingerprints; Plus users shouldn't. What each
 problem above becomes:
 
-1. **Signing in to the bouncer happens by itself.** The IRCage sign-in
+1. **Signing in to the bouncer happens by itself** (done:
+   [stay-online.md](features/stay-online.md)). The IRCage sign-in
    already has the name and password: the app opens `bouncer.ircage.com`
    with them (SASL), with no Advanced options and no server password to
    type. The bouncer stays out of the network list; its networks show
@@ -181,7 +182,7 @@ problem above becomes:
    TLS, pinned SHA-512 fingerprint when the certificate is self-signed, and
    notes. The relay serves it (`GET push.ircage.com/v1/bouncer/networks`),
    so a server or fingerprint can change without an app release.
-3. **"Stay online on…" in the app** lists them. Tapping one sends the
+3. **"Stay online on…" in the app** (done) lists them. Tapping one sends the
    BouncerServ `network create` itself, with the right server, port and
    `-certfp`, and a nickname, username and real name that never all match
    (the same rule the app already follows when it connects directly). No
@@ -192,7 +193,7 @@ problem above becomes:
    unreachable server emails an alert. Re-pinning is one script
    (`ircage-bouncer-repin NETWORK`): it checks the new certificate,
    updates the list, and updates every user's network with `sojuctl`.
-5. **Problems in plain words.** soju's network errors (autokill,
+5. **Problems in plain words** (done, for the errors seen so far). soju's network errors (autokill,
    certificate, timeout) show in the app as a short reason with what to do,
    not the raw server line.
 6. **Who may use it:** the testers file becomes the Plus check (the relay

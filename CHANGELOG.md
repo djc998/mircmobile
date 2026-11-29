@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Stay online on other networks** (iOS, Android, macOS; IRCage testers
+  for now). Settings → IRCage account → Stay online on other networks:
+  tap **Add DALnet** (or EFnet, or Undernet) and IRCage's bouncer keeps you
+  on it while the app is closed. The app signs in to the bouncer with your
+  IRCage account and sends the bouncer's commands itself, so there's
+  nothing to type. Undernet is marked "Not encrypted beyond IRCage" and
+  asks first. See docs/features/stay-online.md.
 - **Edit or remove a network you added, from chat** (iOS, Android, macOS):
   **Edit** in the network's menu (You → ⋮) and in its server info sheet
   opens the same form as the welcome screen, to change the server, port,

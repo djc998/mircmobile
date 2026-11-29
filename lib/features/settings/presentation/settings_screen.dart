@@ -142,6 +142,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         subtitle: const Text('Signed in on this device'),
                       ),
                       ListTile(
+                        leading: const Icon(Icons.cloud_done_outlined),
+                        title: const Text('Stay online on other networks'),
+                        subtitle: const Text(
+                          'DALnet, EFnet and more, even with the app closed',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/stay-online'),
+                      ),
+                      ListTile(
                         leading: const Icon(Icons.logout),
                         title: const Text('Sign out'),
                         onTap: () => unawaited(_signOutIrcage(ircageAccount)),

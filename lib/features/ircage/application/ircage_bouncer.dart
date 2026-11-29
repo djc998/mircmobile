@@ -1,0 +1,185 @@
+/// IRCage's bouncer: keeps you on outside networks (DALnet, EFnet...) while
+/// the app is closed. It's soju on `bouncer.ircage.com:6698`, and you sign
+/// in with your IRCage account, so the app connects to it by itself
+/// (docs/features/stay-online.md).
+library;
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irc_client/core/irc/cap_negotiator.dart';
+import 'package:irc_client/core/irc/irc_client.dart';
+import 'package:irc_client/core/irc/irc_events.dart';
+import 'package:irc_client/core/storage/app_storage.dart';
+import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/ircage/application/ircage_account.dart';
+import 'package:irc_client/features/ircage/data/outside_networks.dart';
+
+const String ircageBouncerHost = 'bouncer.ircage.com';
+const int ircageBouncerPort = 6698;
+
+/// The session id of the bouncer's own connection.
+final String ircageBouncerId = ircageBouncerHost.toLowerCase();
+
+bool isIrcageBouncer(String host) =>
+    host.toLowerCase() == ircageBouncerHost.toLowerCase();
+
+/// Set once the bouncer has been used on this device, so it reopens with
+/// IRCage.
+const String _usedKey = 'ircageBouncerUsed';
+
+/// The nickname, username and real name sent to outside networks never all
+/// match: DALnet bans that as a "drone".
+const String outsideUsername = IrcClient.defaultUsername;
+const String outsideRealname = 'IRCage user';
+
+/// The bouncer connection for [c]: SASL with the IRCage account (soju asks
+/// IRCage whether the password is right). Names are lowercase there.
+IrcConnectionConfig bouncerConfig(IrcageCredentials c) {
+  final account = c.account.toLowerCase();
+  return IrcConnectionConfig(
+    host: ircageBouncerHost,
+    port: ircageBouncerPort,
+    nick: account,
+    username: outsideUsername,
+    realname: outsideRealname,
+    sasl: SaslCredentials(account: account, password: c.password),
+  );
+}
+
+/// The BouncerServ command that adds [network] for [nick].
+String createCommand(OutsideNetwork network, {required String nick}) => [
+  'network create',
+  '-addr ${network.addr}',
+  '-name ${quote(network.name)}',
+  '-nick ${quote(nick)}',
+  '-username $outsideUsername',
+  '-realname ${quote(outsideRealname)}',
+  if (network.certfp case final fp?) '-certfp $fp',
+].join(' ');
+
+/// soju splits BouncerServ commands into words, with "..." for spaces.
+String quote(String value) =>
+    '"${value.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
+
+/// Whether the bouncer reopens with IRCage on this device.
+bool bouncerUsed(KeyValueStore store) => store.getString(_usedKey) == '1';
+
+/// Forgets that the bouncer was used (signing out).
+Future<void> forgetBouncerUsed(KeyValueStore store) => store.remove(_usedKey);
+
+enum BouncerOpen { opened, notSignedIn }
+
+/// Connects to the bouncer with the saved IRCage account (or leaves it as
+/// it is when it's already open).
+Future<BouncerOpen> openIrcageBouncer(WidgetRef ref) async {
+  final creds = await ref.read(ircageAccountRepositoryProvider).load();
+  if (creds == null) return BouncerOpen.notSignedIn;
+  await connectBouncer(
+    ref.read(chatControllerProvider),
+    ref.read(chatControllerProvider.notifier),
+    creds,
+  );
+  return BouncerOpen.opened;
+}
+
+/// Connects [controller] to the bouncer with [creds], unless it's open.
+Future<void> connectBouncer(
+  ChatState state,
+  ChatController controller,
+  IrcageCredentials creds,
+) async {
+  final existing = state.networks[ircageBouncerId];
+  if (existing != null && existing.status != IrcConnectionStatus.disconnected) {
+    return;
+  }
+  await controller.connect(bouncerConfig(creds));
+}
+
+/// The bouncer's networks, once its connection has listed them.
+Map<String, BouncerNetwork> bouncerNetworksOf(ChatState state) =>
+    state.networks[ircageBouncerId]?.client.bouncerNetworks ?? const {};
+
+/// The bouncer's network for [network], matched by name or server.
+BouncerNetwork? findOnBouncer(ChatState state, OutsideNetwork network) {
+  for (final n in bouncerNetworksOf(state).values) {
+    if (n.name.toLowerCase() == network.name.toLowerCase() ||
+        (n.host?.toLowerCase() == network.host.toLowerCase())) {
+      return n;
+    }
+  }
+  return null;
+}
+
+enum AddResult { sent, notSignedIn, notReachable }
+
+/// Adds [network] to the bouncer for [nick]: opens the bouncer when needed,
+/// waits for it to log in, and sends the BouncerServ command. The network
+/// shows up through the bouncer's network list (and opens as its own
+/// entry); BouncerServ's reply lands in its chat.
+Future<AddResult> addOutsideNetwork(
+  WidgetRef ref,
+  OutsideNetwork network, {
+  required String nick,
+  Duration wait = const Duration(seconds: 20),
+}) async {
+  if (await openIrcageBouncer(ref) == BouncerOpen.notSignedIn) {
+    return AddResult.notSignedIn;
+  }
+  await ref.read(keyValueStoreProvider).setString(_usedKey, '1');
+  final session = await _connected(ref, wait);
+  if (session == null) return AddResult.notReachable;
+  session.client.sendRaw(
+    'PRIVMSG BouncerServ :${createCommand(network, nick: nick)}',
+  );
+  return AddResult.sent;
+}
+
+/// Stops the bouncer keeping you on [network] (soju leaves it).
+Future<bool> removeOutsideNetwork(WidgetRef ref, BouncerNetwork network) async {
+  final session = ref.read(chatControllerProvider).networks[ircageBouncerId];
+  if (session == null || session.status != IrcConnectionStatus.connected) {
+    return false;
+  }
+  session.client.sendRaw(
+    'PRIVMSG BouncerServ :network delete ${quote(network.name)}',
+  );
+  return true;
+}
+
+Future<NetworkSession?> _connected(WidgetRef ref, Duration wait) async {
+  final end = DateTime.now().add(wait);
+  while (DateTime.now().isBefore(end)) {
+    final s = ref.read(chatControllerProvider).networks[ircageBouncerId];
+    if (s != null && s.status == IrcConnectionStatus.connected) return s;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  return null;
+}
+
+/// A network's state on the bouncer in plain words, with what to do when
+/// it isn't connected.
+String describeOutsideState(BouncerNetwork n) {
+  final error = (n.attributes['error'] ?? '').toLowerCase();
+  if (n.state == 'connected') {
+    return 'Connected. Stays online when the app is closed.';
+  }
+  if (n.state == 'connecting') return 'Connecting…';
+  if (error.contains('certificate') || error.contains('x509')) {
+    return "Can't connect: the network's certificate changed. IRCage has "
+        'been told and will fix it.';
+  }
+  if (error.contains('banned') ||
+      error.contains('k-line') ||
+      error.contains('kline') ||
+      error.contains('g-line') ||
+      error.contains('akill') ||
+      error.contains('compromised')) {
+    return 'The network refused the connection. Try again later, or '
+        'contact IRCage support.';
+  }
+  if (error.contains('timeout') || error.contains('refused')) {
+    return "Can't reach the network right now. The bouncer keeps trying.";
+  }
+  return 'Not connected. The bouncer keeps trying.';
+}
