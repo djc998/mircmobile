@@ -27,6 +27,7 @@ import 'package:irc_client/features/chat/application/chat_layout.dart';
 import 'package:irc_client/features/chat/application/conversations.dart';
 import 'package:irc_client/features/chat/application/panel_prefs.dart';
 import 'package:irc_client/features/chat/presentation/change_nick_dialog.dart';
+import 'package:irc_client/features/chat/presentation/edit_network.dart';
 import 'package:irc_client/features/chat/presentation/find_in_chat.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
 import 'package:irc_client/features/links/presentation/link_preview.dart';
@@ -560,6 +561,17 @@ class ChatScreen extends ConsumerWidget {
                     'Change nickname (${net.nick})',
                     () => showChangeNickDialog(context, ref, networkId: net.id),
                   ),
+                  if (canEditNetwork(ref, net.id))
+                    item(
+                      Icons.settings_outlined,
+                      'Edit ${net.label}',
+                      () => editAddedNetwork(
+                        context,
+                        ref,
+                        net.id,
+                        close: (id) => closeNetwork(context, ref, id),
+                      ),
+                    ),
                   if (net.status == IrcConnectionStatus.disconnected)
                     item(
                       Icons.refresh,
@@ -632,6 +644,8 @@ class NetworkActions {
     required this.createRoom,
     required this.appearance,
     required this.closeNetwork,
+    this.canEdit,
+    this.editNetwork,
   });
 
   final void Function() browse;
@@ -640,6 +654,12 @@ class NetworkActions {
   final Future<void> Function() createRoom;
   final Future<void> Function() appearance;
   final Future<void> Function(String networkId) closeNetwork;
+
+  /// Whether a network is one the user added, and so can be edited.
+  final bool Function(String networkId)? canEdit;
+
+  /// Opens the form to edit or remove a network the user added.
+  final Future<void> Function(String networkId)? editNetwork;
 }
 
 /// Conversations grouped by network. Favorite rooms that aren't open are
@@ -782,6 +802,7 @@ class NetworksPanel extends StatelessWidget {
                     onSelected: (v) => run(switch (v) {
                       'reconnect' => () => controller.reconnect(net.id),
                       'disconnect' => () => controller.disconnect(net.id),
+                      'edit' => () => actions.editNetwork?.call(net.id),
                       _ => () => actions.closeNetwork(net.id),
                     }),
                     itemBuilder: (_) => [
@@ -794,6 +815,11 @@ class NetworksPanel extends StatelessWidget {
                         PopupMenuItem(
                           value: 'disconnect',
                           child: Text('Disconnect from ${net.label}'),
+                        ),
+                      if (actions.canEdit?.call(net.id) ?? false)
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit ${net.label}'),
                         ),
                       PopupMenuItem(
                         value: 'close',

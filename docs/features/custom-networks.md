@@ -26,6 +26,13 @@ icon, their address and port, and an **Edit** button that reopens the
 form with **Save**, **Save and connect** and **Remove**. Servers already in
 the built-in list can't be added again.
 
+The same form opens from chat, once connected: **Edit <network>** in the
+network's menu (You → the network's ⋮) and in its server messages' info
+sheet (tap the title). **Save and connect** reconnects with the change
+(a new server address closes the old one and opens the new);
+**Save** keeps it for the next connect; **Remove** forgets the network and
+closes it. Built-in networks and a bouncer's own networks have no Edit.
+
 Added networks work like built-in ones: **Connect to all** includes them,
 **Continue** reconnects them next launch, and self-signed certificates get
 the same trust-once prompt. Rooms on them assume standard NickServ and
@@ -39,6 +46,8 @@ ChanServ.
   `customNetworks`; passwords under `pass:<host>` in the `SecretStore`.
 - `lib/features/connection/presentation/custom_network_sheet.dart`:
   `showCustomNetworkSheet`, `CustomNetworkAction`.
+- `lib/features/chat/presentation/edit_network.dart`: `canEditNetwork`,
+  `editAddedNetwork` (used by `NetworkActions` and the server info sheet).
 - `lib/features/connection/presentation/network_picker_screen.dart`: lists
   them, the Edit button on `_NetworkCard`, and `serverPassword` when
   connecting.
@@ -47,5 +56,6 @@ ChanServ.
 
 `test/features/connection/custom_networks_test.dart`: address parsing,
 saving/editing/removing with the password, adding and connecting (port,
-TLS off, `PASS`), editing and removing from the list, and refusing a
+TLS off, `PASS`), editing and removing from the list and from chat (a new
+port and password reconnect; built-in networks offer no Edit), and refusing a
 built-in network.

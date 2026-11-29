@@ -26,6 +26,23 @@ class _Transport implements IrcTransport {
   Future<void> close() async {}
 }
 
+/// Opens "You" on the rail (wide windows) or tab bar (phones).
+Future<void> _showYou(WidgetTester tester) async {
+  final rail = find.descendant(
+    of: find.byType(NavigationRail),
+    matching: find.text('You'),
+  );
+  await tester.tap(
+    rail.evaluate().isNotEmpty
+        ? rail
+        : find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('You'),
+          ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('parseServer', () {
     test('a plain address', () {
@@ -192,6 +209,127 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Work'), findsNothing);
     expect(store.getString('customNetworks'), '[]');
+  });
+
+  testWidgets('an added network can be edited and removed from chat', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemoryKeyValueStore();
+    await store.setString(
+      'customNetworks',
+      '[{"host":"irc.example.net","name":"Home","port":6697,"useTls":true}]',
+    );
+    final connects = <(String, int)>[];
+    final transports = <_Transport>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(store),
+          transportFactoryProvider.overrideWithValue((
+            h,
+            p, {
+            required useTls,
+            trustedFingerprints = const {},
+          }) {
+            connects.add((h, p));
+            return transports.last;
+          }),
+        ],
+        child: const IrcApp(),
+      ),
+    );
+    transports.add(_Transport());
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Home'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    transports.last.incoming.add(':irc.example.net 001 me :Welcome');
+    await tester.pumpAndSettle();
+    expect(connects, [('irc.example.net', 6697)]);
+
+    Future<void> openEdit() async {
+      await _showYou(tester);
+      await tester.tap(find.byTooltip('Options for irc.example.net'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit irc.example.net'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit network'), findsOneWidget);
+    }
+
+    // A new port and a server password: Save and connect reconnects.
+    await openEdit();
+    await tester.enterText(find.widgetWithText(TextField, '6697'), '7000');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Server password (optional)'),
+      'hunter2',
+    );
+    transports.add(_Transport());
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Save and connect'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save and connect'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(connects.last, ('irc.example.net', 7000));
+    expect(transports.last.written, contains('PASS hunter2'));
+    expect(store.getString('customNetworks'), contains('"port":7000'));
+
+    // Remove forgets it and closes it.
+    transports.last.incoming.add(':irc.example.net 001 me :Welcome');
+    await tester.pumpAndSettle();
+    await openEdit();
+    await tester.ensureVisible(find.text('Remove'));
+    await tester.tap(find.text('Remove'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(store.getString('customNetworks'), '[]');
+    expect(find.text('Add your own network'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a built-in network is not offered for editing', (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final transport = _Transport();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          transportFactoryProvider.overrideWithValue(
+            (h, p, {required useTls, trustedFingerprints = const {}}) =>
+                transport,
+          ),
+        ],
+        child: const IrcApp(),
+      ),
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Libera.Chat').first);
+    await tester.tap(find.text('Libera.Chat').first);
+    await tester.pumpAndSettle();
+    transport.incoming.add(':irc.libera.chat 001 me :Welcome');
+    await tester.pumpAndSettle();
+    await _showYou(tester);
+    await tester.tap(find.byTooltip('Options for irc.libera.chat'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Close '), findsOneWidget);
+    expect(find.textContaining('Edit '), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a built-in network cannot be added twice', (tester) async {
