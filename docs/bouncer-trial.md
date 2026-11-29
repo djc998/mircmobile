@@ -160,6 +160,13 @@ without typing commands (planned below).
   soju's `-certfp` pins one server's certificate (SHA-512), which is as
   safe as a normal check for that server; when the server changes its
   certificate the connection stops until it's pinned again.
+- **Undernet: connected, not encrypted.** No Undernet server takes TLS
+  (Nov 29: every server behind irc.undernet.org, eu. and us. refuses or
+  doesn't answer 6697 and speaks plain text on 7000), and none has IPv6.
+  It works as `irc+insecure://irc.undernet.org:6667`, over the VM's one
+  IPv4 address, shared by every user. The app's connection to the bouncer
+  stays encrypted; between the VM and Undernet, messages and a NickServ
+  password can be read. **Decision:** offered, but marked as not encrypted.
 - **Logins:** the bouncer's own name had to be `bouncer.ircage.com`, not
   irc.ircage.com: the app keys networks by host and treats irc.ircage.com
   as IRCage itself.
@@ -178,8 +185,11 @@ problem above becomes:
    under their own names.
 2. **A list of networks we've checked, kept on the server.**
    `server/soju/networks.json`, one entry per network: name, server, port,
-   TLS, pinned SHA-512 fingerprint when the certificate is self-signed, and
-   notes. The relay serves it (`GET push.ircage.com/v1/bouncer/networks`),
+   TLS, pinned SHA-512 fingerprint when the certificate is self-signed,
+   whether it has IPv6, and notes. A network without TLS (Undernet) is
+   listed with `"tls": false`, and the app marks it **Not encrypted
+   beyond IRCage**, both in the list and on the network itself, so nobody
+   adds it thinking it's private. The relay serves it (`GET push.ircage.com/v1/bouncer/networks`),
    so a server or fingerprint can change without an app release.
 3. **"Stay online on…" in the app** lists them. Tapping one sends the
    BouncerServ `network create` itself, with the right server, port and
