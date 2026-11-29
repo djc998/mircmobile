@@ -7,11 +7,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Stay online on other networks** (iOS, Android, macOS; IRCage testers
+  for now). Settings → IRCage account → Stay online on other networks:
+  tap **Add DALnet** (or EFnet, or Undernet) and IRCage's bouncer keeps you
+  on it while the app is closed. The app signs in to the bouncer with your
+  IRCage account and sends the bouncer's commands itself, so there's
+  nothing to type. Undernet is marked "Not encrypted beyond IRCage" and
+  asks first. See docs/features/stay-online.md.
 - **Bouncer networks list (server).** The outside networks the bouncer
   offers (DALnet, EFnet with a pinned certificate, Undernet marked not
   encrypted) are in `server/soju/networks.json`, served at
-  `push.ircage.com/v1/bouncer/networks` for the app's coming one-tap
-  picker. A daily check emails when one stops answering or a pinned
+  `push.ircage.com/v1/bouncer/networks` for the app's Stay online
+  screen. A daily check emails when one stops answering or a pinned
   certificate changes; `ircage-bouncer-networks repin` pins the new one
   for every user. Needs `install.sh` run again.
 - **Edit or remove a network you added, from chat** (iOS, Android, macOS):
