@@ -41,14 +41,17 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
 
 ## Setting it up (once)
 
-1. **IPv6 for the VM.** In Google Cloud's Cloud Shell:
+1. **IPv6 for the VM.** In Google Cloud's **Cloud Shell** (the `>_` button
+   at the top of the console; the VM's own SSH window isn't allowed to
+   change the network). IRCage's VM is in zone `us-east1-c`
+   (`gcloud compute instances list` shows it):
 
    ```sh
    gcloud compute networks update default --switch-to-custom-subnet-mode
    gcloud compute networks subnets update default --region=us-east1 \
      --stack-type=IPV4_IPV6 --ipv6-access-type=EXTERNAL
    gcloud compute instances network-interfaces update ircage-irc \
-     --zone=us-east1-b --stack-type=IPV4_IPV6
+     --zone=us-east1-c --stack-type=IPV4_IPV6
    gcloud compute firewall-rules update ircage-irc \
      --allow=tcp:80,tcp:443,tcp:6697,tcp:6698
    gcloud compute firewall-rules create ircage-irc-v6 --target-tags=irc \
@@ -57,6 +60,9 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
 
    The first can't be undone, but changes nothing on the server. If the
    third says the VM must be stopped, stop it, run it again, and start it.
+   Then, on the VM, `ip -6 addr show scope global` shows its address
+   (IRCage's: `2600:1900:4020:d20::`, in the range
+   `2600:1900:4020:d20::/96`).
 
 2. **Install or update:** `cd ~/mircmobile && git pull && cd server/irc &&
    sudo ./install.sh`. The first time, building soju takes several
@@ -64,11 +70,10 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
    (active), 2600:…/96`.
 
 3. **Check the extra addresses work.** Take an address from the range
-   other than the VM's own (for a range `2600:1900:4000:1234:0:5::/96`,
-   use `2600:1900:4000:1234:0:5:0:42`):
+   other than the VM's own (for IRCage's range, `2600:1900:4020:d20::42`):
 
    ```sh
-   curl -6 -s --interface 2600:1900:4000:1234:0:5:0:42 https://icanhazip.com
+   curl -6 -s --max-time 10 --interface 2600:1900:4020:d20::42 https://icanhazip.com
    ```
 
    It should print that address back. If it times out, Google Cloud isn't
