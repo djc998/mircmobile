@@ -363,16 +363,16 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 **M6 trial — outside networks, a handful of users (right after M3)** ([bouncer-trial.md](../bouncer-trial.md))
 
-- [ ] soju on the VM for a few test accounts, connected to DALnet and EFnet (install.sh sets up soju 0.11.1 on port 6698, logins are IRCage accounts limited to a testers list, 3 networks per user; still to run on the VM and try DALnet and EFnet)
-- [ ] Per-user IPv6 addresses from the VM's range (soju can bind each user to its own address), to stay under per-IP connection limits; check how each network counts IPv6 (`upstream-user-ip` with the VM's /96; still to check Google Cloud delivers the whole range)
-- [ ] Ask DALnet about a session-limit exception; find EFnet servers that accept bouncer connections
+- [x] soju on the VM for a few test accounts, connected to DALnet and EFnet (soju 0.11.1 on bouncer.ircage.com:6698, logins are IRCage accounts limited to a testers list, 3 networks per user; both connected Nov 29, 2026: [results](../bouncer-trial.md#results-nov-29-2026))
+- [x] Per-user IPv6 addresses from the VM's range (`upstream-user-ip` with the VM's /96, which Google Cloud delivers whole)
+- [ ] Ask DALnet about a session-limit exception and cloud ranges (it autokills a login whose nick, username and real name match); EFnet works on irc.underworld.no:9999 with a pinned certificate (most EFnet servers' certificates are self-signed)
 - [ ] Measure memory per user and how reliably connections stay up
 
 **M6 — Outside networks for Plus (soju)**
 
 - [ ] Ask Libera.Chat and OFTC staff about a bouncer exemption for the server's IP
 - [ ] soju on the VM, accounts tied to IRCage accounts, Plus-only, a cap of 3 outside networks per user
-- [ ] The app adds outside networks through soju for Plus users (the soju support it already has)
+- [ ] The app adds outside networks through soju for Plus users, in one tap: automatic bouncer sign-in, a server-kept list of checked networks with pinned certificates, a daily fingerprint check with alerts, and plain-words errors ([plan](../bouncer-trial.md#making-it-one-tap-plan-for-m6))
 - [ ] Push for outside networks through the same relay (soju supports the same Web Push)
 
 **Testing**
