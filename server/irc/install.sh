@@ -281,7 +281,10 @@ install -d -o soju -g soju -m 750 /var/lib/soju
 install -d -m 755 /etc/soju /etc/soju/tls
 if [ "$(cat /usr/local/lib/soju-version 2>/dev/null)" != "$SOJU_VERSION" ]; then
   [ "$(uname -m)" = x86_64 ] || { echo "The soju build here is for x86_64 only" >&2; exit 1; }
-  TMP=$(mktemp -d)
+  # On disk, not in /tmp: Debian 13 keeps /tmp in memory (half of the
+  # e2-micro's 1 GB), and Go plus the build need about 1 GB.
+  rm -rf /var/tmp/ircage-soju.*
+  TMP=$(mktemp -d -p /var/tmp ircage-soju.XXXXXX)
   curl -fsSL -o "$TMP/go.tar.gz" "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz"
   echo "$GO_SHA256  $TMP/go.tar.gz" | sha256sum -c -
   tar -xzf "$TMP/go.tar.gz" -C "$TMP"
@@ -289,8 +292,9 @@ if [ "$(cat /usr/local/lib/soju-version 2>/dev/null)" != "$SOJU_VERSION" ]; then
   [ "$(git -C "$TMP/soju" rev-parse HEAD)" = "$SOJU_COMMIT" ] ||
     { echo "soju v$SOJU_VERSION isn't commit $SOJU_COMMIT" >&2; exit 1; }
   # One package at a time: the e2-micro has 1 GB of memory (and the swap).
+  mkdir -p "$TMP/tmp"
   (cd "$TMP/soju" && PATH="$TMP/go/bin:$PATH" GOPATH="$TMP/gopath" GOCACHE="$TMP/gocache" \
-    GOFLAGS="-tags=libsqlite3 -p=1" make soju >/dev/null)
+    TMPDIR="$TMP/tmp" GOFLAGS="-tags=libsqlite3 -p=1" make soju >/dev/null)
   install -m 755 "$TMP/soju/soju" "$TMP/soju/sojuctl" "$TMP/soju/sojudb" /usr/local/bin/
   echo "$SOJU_VERSION" >/usr/local/lib/soju-version
   rm -rf "$TMP"
@@ -311,7 +315,11 @@ if [ -z "${BOUNCER_IPV6_RANGE:-}" ]; then
   META=http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0
   V6=$(curl -fs -H 'Metadata-Flavor: Google' "$META/external-ipv6" 2>/dev/null || true)
   V6_LEN=$(curl -fs -H 'Metadata-Flavor: Google' "$META/external-ipv6-prefix-length" 2>/dev/null || true)
-  if [ -n "$V6" ] && [ -n "$V6_LEN" ]; then
+  # The metadata doesn't always have them: then the VM's own global
+  # address, which Google Cloud gives out as the start of a /96.
+  [ -n "$V6" ] || V6=$(ip -6 -o addr show scope global 2>/dev/null | awk '{sub("/.*", "", $4); print $4; exit}')
+  [ -n "$V6_LEN" ] || V6_LEN=96
+  if [ -n "$V6" ]; then
     BOUNCER_IPV6_RANGE=$(python3 -c "import ipaddress,sys; print(ipaddress.ip_network(sys.argv[1], strict=False))" "$V6/$V6_LEN")
   fi
 fi
