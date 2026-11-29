@@ -114,6 +114,35 @@ test('signing out forgets the device; its old endpoint is gone (404)', async () 
   assert.notEqual(again.endpoint, endpoint);
 });
 
+test("muted chats and quiet hours aren't pushed", async () => {
+  const { handle, sent } = setup();
+  const { endpoint, keys } = await (await register(handle, { token })).json();
+  const prefs = (body) =>
+    handle(
+      new Request(`${base}/v1/preferences`, { method: 'POST', body: JSON.stringify(body) }),
+      { address: '1.2.3.4' },
+    );
+  assert.equal((await prefs({ token, muted: ['#Dogs', 'sam'] })).status, 200);
+  const line = (from, to, text) => `:${from}!u@h PRIVMSG ${to} :${text}`;
+  assert.equal((await pushTo(handle, endpoint, keys, line('sam', 'djc998', 'hi'))).status, 201);
+  assert.equal((await pushTo(handle, endpoint, keys, line('ann', '#dogs', 'djc998: hi'))).status, 201);
+  assert.equal(sent.length, 0);
+  assert.equal((await pushTo(handle, endpoint, keys, line('ann', '#cats', 'djc998: hi'))).status, 201);
+  assert.equal(sent.length, 1);
+
+  // Quiet all day but a minute: nothing is pushed.
+  const quiet = { start: 0, end: 1439, utcOffset: 0 };
+  const minute = Math.floor(Date.now() / 60_000) % 1440;
+  if (minute !== 1439) {
+    assert.equal((await prefs({ token, quiet })).status, 200);
+    await pushTo(handle, endpoint, keys, line('ann', '#cats', 'djc998: hi'));
+    assert.equal(sent.length, 1);
+  }
+
+  assert.equal((await prefs({ token: 'unknown-token-123456789', muted: [] })).status, 404);
+  assert.equal((await prefs({ token, muted: 'x' })).status, 400);
+});
+
 test('registration is limited per address', async () => {
   const { handle } = setup();
   let last;

@@ -68,6 +68,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .showSnackBar(const SnackBar(content: Text('Signed out of IRCage.')));
   }
 
+  /// [minutes] after midnight, as this device writes times (22:00, or
+  /// 10:00 PM).
+  String _time(int minutes) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+
+  Future<void> _pickQuietTime(int minutes, {required bool start}) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+      helpText: start ? 'Quiet from' : 'Quiet until',
+    );
+    if (picked == null || !mounted) return;
+    final value = picked.hour * 60 + picked.minute;
+    ref
+        .read(notificationSettingsProvider.notifier)
+        .setQuietHours(start: start ? value : null, end: start ? null : value);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(chatControllerProvider); // for ignored people
@@ -140,12 +161,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           'Get a notification when someone writes to you or '
                           'says your nickname while the app is in the '
                           'background, and on IRCage while it is closed. '
-                          'Muted rooms stay quiet while the app is open.',
+                          'Muted rooms and private chats stay quiet.',
                         ),
                         value: notify.messages,
                         onChanged: (v) =>
                             unawaited(notifyCtl.setMessages(enabled: v)),
                       ),
+                      if (notify.messages) ...[
+                        SwitchListTile.adaptive(
+                          secondary: const Icon(Icons.bedtime_outlined),
+                          title: const Text('Quiet hours'),
+                          subtitle: Text(
+                            notify.quiet
+                                ? 'No notifications from '
+                                      '${_time(notify.quietStart)} to '
+                                      '${_time(notify.quietEnd)}. Messages '
+                                      'wait in the app.'
+                                : 'No notifications at night, for example.',
+                          ),
+                          value: notify.quiet,
+                          onChanged: (v) => notifyCtl.setQuietHours(enabled: v),
+                        ),
+                        if (notify.quiet) ...[
+                          ListTile(
+                            leading: const SizedBox(width: 24),
+                            title: const Text('From'),
+                            trailing: Text(_time(notify.quietStart)),
+                            onTap: () => unawaited(
+                              _pickQuietTime(notify.quietStart, start: true),
+                            ),
+                          ),
+                          ListTile(
+                            leading: const SizedBox(width: 24),
+                            title: const Text('To'),
+                            trailing: Text(_time(notify.quietEnd)),
+                            onTap: () => unawaited(
+                              _pickQuietTime(notify.quietEnd, start: false),
+                            ),
+                          ),
+                        ],
+                      ],
                       if (notifier.supportsKeepAlive)
                         SwitchListTile.adaptive(
                           secondary: const Icon(Icons.sync_alt),

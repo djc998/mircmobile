@@ -83,7 +83,11 @@ Windows and Linux yet: there the app shows no notifications.
   actions read `* ann waves`. mIRC colours and bold are stripped.
 - Not for: anything while the app is in front, your own messages,
   notices (NickServ and friends), history the server replays after a
-  reconnect, ignored people, muted rooms and private chats.
+  reconnect, ignored people, muted rooms and private chats, or during
+  **quiet hours** (Settings → Notifications → Quiet hours, two times of
+  day; past midnight when the end is earlier, 10 PM to 7 AM to start).
+  On IRCage, muted chats and quiet hours also hold while the app is
+  closed ([push.md](../push.md)).
 - One notification per conversation: a newer message replaces the older
   one. Opening that conversation clears it.
 - Tapping it opens the app on that conversation.
@@ -152,10 +156,10 @@ running anyway.
 
 `test/features/notifications/notifications_test.dart`: private messages,
 mentions and actions notify in the background, other messages don't;
-nothing in the foreground; muted rooms and the switch turned off stay
-quiet; tapping opens the chat and opening clears it; permission is asked
+nothing in the foreground; muted rooms, quiet hours and the switch turned
+off stay quiet; tapping opens the chat and opening clears it; permission is asked
 once; the service runs only with the setting on and a network open; the
-Settings switches.
+Settings switches and quiet hours' times.
 
 ## iOS: the short background window
 

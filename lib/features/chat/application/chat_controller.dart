@@ -416,6 +416,21 @@ class ChatController extends Notifier<ChatState> {
         notificationSettingsProvider.select((s) => s.messages),
         (_, _) => _syncPushAll(),
       )
+      // Muting or unmuting on IRCage, or quiet hours changing: tell the
+      // push relay, which is what shows notifications while the app is
+      // closed.
+      ..listen(
+        roomPrefsProvider.select(
+          (p) => p.mutedFor(ircageNetwork.host).join('\n').toLowerCase(),
+        ),
+        (_, _) => _syncPushAll(),
+      )
+      ..listen(
+        notificationSettingsProvider.select(
+          (s) => (s.quiet, s.quietStart, s.quietEnd),
+        ),
+        (_, _) => _syncPushAll(),
+      )
       ..onDispose(() {
         unawaited(pushChanges.cancel());
       })
@@ -1612,13 +1627,22 @@ class ChatController extends Notifier<ChatState> {
     if (!caps.contains('draft/webpush') && !caps.contains('soju.im/webpush')) {
       return;
     }
-    final sub = await ref.read(pushRegistrarProvider).subscription();
+    final registrar = ref.read(pushRegistrarProvider);
+    final sub = await registrar.subscription();
     if (sub == null || session.status != IrcConnectionStatus.connected) return;
     if (!state.networks.containsKey(session.id)) return;
+    final settings = ref.read(notificationSettingsProvider);
     session.client.sendRaw(
-      ref.read(notificationSettingsProvider).messages
+      settings.messages
           ? 'WEBPUSH REGISTER ${sub.endpoint} ${sub.keys}'
           : 'WEBPUSH UNREGISTER ${sub.endpoint}',
+    );
+    if (!settings.messages) return;
+    await registrar.setPreferences(
+      muted: ref.read(roomPrefsProvider).mutedFor(session.config.host),
+      quiet: settings.quiet && settings.quietStart != settings.quietEnd
+          ? (start: settings.quietStart, end: settings.quietEnd)
+          : null,
     );
   }
 
@@ -1661,11 +1685,12 @@ class ChatController extends Notifier<ChatState> {
 
   /// While the app is in the background: a notification for a private
   /// message or a message mentioning the user's nickname. Not for history
-  /// the server replays, own messages, notices, ignored people or muted
-  /// rooms.
+  /// the server replays, own messages, notices, ignored people, muted
+  /// rooms, or during quiet hours.
   void _maybeNotify(NetworkSession session, MessageEvent e) {
     if (!_appAway || e.isOwn || e.isNotice || e.history) return;
-    if (!ref.read(notificationSettingsProvider).messages) return;
+    final settings = ref.read(notificationSettingsProvider);
+    if (!settings.messages || settings.isQuiet(DateTime.now())) return;
     final notifier = ref.read(messageNotifierProvider);
     if (!notifier.supportsMessages) return;
     final private = !session.client.isChannel(e.target);

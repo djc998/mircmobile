@@ -1,5 +1,5 @@
-/// Notification settings: message notifications and, on Android, staying
-/// connected in the background. Saved on the device.
+/// Notification settings: message notifications, quiet hours and, on
+/// Android, staying connected in the background. Saved on the device.
 library;
 
 import 'dart:async';
@@ -14,6 +14,9 @@ class NotificationSettings {
     this.messages = true,
     this.stayConnected = false,
     this.askedPermission = false,
+    this.quiet = false,
+    this.quietStart = 22 * 60,
+    this.quietEnd = 7 * 60,
   });
 
   factory NotificationSettings.fromJson(Map<String, Object?> json) =>
@@ -21,7 +24,13 @@ class NotificationSettings {
         messages: json['messages'] as bool? ?? true,
         stayConnected: json['stayConnected'] as bool? ?? false,
         askedPermission: json['askedPermission'] as bool? ?? false,
+        quiet: json['quiet'] as bool? ?? false,
+        quietStart: _minute(json['quietStart']) ?? 22 * 60,
+        quietEnd: _minute(json['quietEnd']) ?? 7 * 60,
       );
+
+  static int? _minute(Object? v) =>
+      v is int && v >= 0 && v < 24 * 60 ? v : null;
 
   /// Notify about private messages and mentions while the app is in the
   /// background.
@@ -34,20 +43,45 @@ class NotificationSettings {
   /// The system's permission prompt was shown once already.
   final bool askedPermission;
 
+  /// Quiet hours: no message notifications from [quietStart] to
+  /// [quietEnd] (minutes after midnight, local time; past midnight when
+  /// the end is earlier). The messages wait in the app.
+  final bool quiet;
+  final int quietStart;
+  final int quietEnd;
+
+  /// Whether quiet hours are on at [now].
+  bool isQuiet(DateTime now) {
+    if (!quiet || quietStart == quietEnd) return false;
+    final minute = now.hour * 60 + now.minute;
+    return quietStart < quietEnd
+        ? minute >= quietStart && minute < quietEnd
+        : minute >= quietStart || minute < quietEnd;
+  }
+
   NotificationSettings copyWith({
     bool? messages,
     bool? stayConnected,
     bool? askedPermission,
+    bool? quiet,
+    int? quietStart,
+    int? quietEnd,
   }) => NotificationSettings(
     messages: messages ?? this.messages,
     stayConnected: stayConnected ?? this.stayConnected,
     askedPermission: askedPermission ?? this.askedPermission,
+    quiet: quiet ?? this.quiet,
+    quietStart: quietStart ?? this.quietStart,
+    quietEnd: quietEnd ?? this.quietEnd,
   );
 
   Map<String, Object?> toJson() => {
     'messages': messages,
     'stayConnected': stayConnected,
     'askedPermission': askedPermission,
+    'quiet': quiet,
+    'quietStart': quietStart,
+    'quietEnd': quietEnd,
   };
 }
 
@@ -78,6 +112,10 @@ class NotificationSettingsController extends Notifier<NotificationSettings> {
     _set(state.copyWith(messages: enabled));
     if (enabled) await _ask(force: true);
   }
+
+  /// Quiet hours on or off, and their times (minutes after midnight).
+  void setQuietHours({bool? enabled, int? start, int? end}) =>
+      _set(state.copyWith(quiet: enabled, quietStart: start, quietEnd: end));
 
   Future<void> setStayConnected({required bool enabled}) async {
     _set(state.copyWith(stayConnected: enabled));

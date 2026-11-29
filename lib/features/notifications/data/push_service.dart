@@ -184,6 +184,7 @@ class PushRegistrar {
       relay = relay ?? defaultRelay {
     _tokenChanges = _push.tokenChanges.listen((_) {
       _subscription = null;
+      _sentPreferences = null;
       _changes.add(null);
     });
   }
@@ -241,11 +242,55 @@ class PushRegistrar {
     }
   }
 
+  String? _sentPreferences;
+
+  /// Tells the relay what not to push to this device: [muted] rooms and
+  /// private chats, and quiet hours ([quiet], minutes after local
+  /// midnight) with this device's current offset from UTC. Sent only when
+  /// something changed (the offset too, after a daylight-saving change).
+  Future<void> setPreferences({
+    required List<String> muted,
+    ({int start, int end})? quiet,
+    Duration? utcOffset,
+  }) async {
+    final sub = await subscription();
+    if (sub == null) return;
+    final token = await _push.token();
+    if (token == null || token.isEmpty) return;
+    final offset = (utcOffset ?? DateTime.now().timeZoneOffset).inMinutes;
+    final body = jsonEncode({
+      'token': token,
+      'muted': [for (final m in muted) m.toLowerCase()]..sort(),
+      'quiet': quiet == null
+          ? null
+          : {'start': quiet.start, 'end': quiet.end, 'utcOffset': offset},
+    });
+    if (body == _sentPreferences) return;
+    _sentPreferences = body;
+    try {
+      final response = await _client
+          .post(
+            relay.resolve('/v1/preferences'),
+            headers: {'content-type': 'application/json'},
+            body: body,
+          )
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        debugPrint('Push relay said ${response.statusCode} to preferences');
+        _sentPreferences = null;
+      }
+    } on Object catch (e) {
+      debugPrint('Push relay unreachable: $e');
+      _sentPreferences = null;
+    }
+  }
+
   /// Signing out: the relay forgets this device, so pushes for the
   /// account stop here (the IRC server's next one gets 404 and it drops
   /// the subscription). Signing in again registers a new one.
   Future<void> forget() async {
     _subscription = null;
+    _sentPreferences = null;
     final token = await _push.token();
     if (token == null || token.isEmpty) return;
     try {
