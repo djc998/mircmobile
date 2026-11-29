@@ -63,7 +63,8 @@ says).
 In the Google Cloud console (or with `gcloud`):
 
 - **Compute Engine → VM instances → Create**: name `ircage-irc`, region
-  **us-east1** (or us-west1/us-central1, the free-tier regions), machine
+  **us-east1** (or us-west1/us-central1, the free-tier regions; IRCage's
+  VM is in zone us-east1-c and runs Debian 13, which works too), machine
   **e2-micro**, boot disk **Debian 12**, **30 GB standard persistent disk**.
 - **VPC network → IP addresses**: reserve a static external IP and attach
   it to the VM.

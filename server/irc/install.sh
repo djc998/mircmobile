@@ -275,7 +275,7 @@ echo "== Bouncer trial (soju $SOJU_VERSION)"
 # Built from source (soju has no binary releases), with a pinned Go and
 # soju's tag checked against its commit. Rebuilt only when the version
 # changes.
-apt-get install -y -q gcc libc6-dev libsqlite3-dev git
+apt-get install -y -q gcc libc6-dev libsqlite3-dev git make
 id soju >/dev/null 2>&1 || useradd --system --home /var/lib/soju --shell /usr/sbin/nologin soju
 install -d -o soju -g soju -m 750 /var/lib/soju
 install -d -m 755 /etc/soju /etc/soju/tls
@@ -285,7 +285,7 @@ if [ "$(cat /usr/local/lib/soju-version 2>/dev/null)" != "$SOJU_VERSION" ]; then
   curl -fsSL -o "$TMP/go.tar.gz" "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz"
   echo "$GO_SHA256  $TMP/go.tar.gz" | sha256sum -c -
   tar -xzf "$TMP/go.tar.gz" -C "$TMP"
-  git clone -q --depth 1 --branch "v$SOJU_VERSION" https://codeberg.org/emersion/soju.git "$TMP/soju"
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "v$SOJU_VERSION" https://codeberg.org/emersion/soju.git "$TMP/soju"
   [ "$(git -C "$TMP/soju" rev-parse HEAD)" = "$SOJU_COMMIT" ] ||
     { echo "soju v$SOJU_VERSION isn't commit $SOJU_COMMIT" >&2; exit 1; }
   # One package at a time: the e2-micro has 1 GB of memory (and the swap).
