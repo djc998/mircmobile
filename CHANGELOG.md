@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-28
+
 ### Added
 - **Push notifications on IRCage.** With the app closed, a private message
   or a mention of your name on IRCage arrives as a notification on iPhone,
