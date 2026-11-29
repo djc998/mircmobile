@@ -1,7 +1,9 @@
 # Lets the bouncer send from every address in the VM's IPv6 range (soju's
 # upstream-user-ip gives each user one). Google Cloud routes the whole /96
-# to the VM; this makes the kernel treat it as local. The range is filled
-# in by server/irc/install.sh.
+# to the VM; the route makes the kernel treat it as local, and
+# ip_nonlocal_bind lets programs send from addresses in it that aren't on
+# an interface (without it, binding one fails with "Cannot assign
+# requested address"). The range is filled in by server/irc/install.sh.
 [Unit]
 Description=IRCage: the VM's IPv6 range is local (bouncer trial)
 After=network-online.target
@@ -11,8 +13,10 @@ Before=soju.service
 [Service]
 Type=oneshot
 RemainAfterExit=true
+ExecStart=/sbin/sysctl -q -w net.ipv6.ip_nonlocal_bind=1
 ExecStart=/sbin/ip -6 route replace local @IPV6_RANGE@ dev lo
 ExecStop=/sbin/ip -6 route del local @IPV6_RANGE@ dev lo
+ExecStop=/sbin/sysctl -q -w net.ipv6.ip_nonlocal_bind=0
 
 [Install]
 WantedBy=multi-user.target

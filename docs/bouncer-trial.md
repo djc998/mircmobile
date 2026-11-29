@@ -31,7 +31,8 @@ app ──TLS 6698──▶ soju (irc.ircage.com) ──each user from their own
 - **Each user gets their own IPv6 address** (soju's `upstream-user-ip`)
   from the VM's /96 range, so a network's per-host connection limit
   applies to each user, not to the whole server. `ircage-ipv6-range`
-  tells the kernel the whole range is local.
+  tells the kernel the whole range is local and lets soju send from any
+  address in it (`net.ipv6.ip_nonlocal_bind`).
 - **At most 3 networks per user**, messages kept 90 days, users unused for
   30 days switched off (and back on at their next login).
 - Alerts email when soju stops.
