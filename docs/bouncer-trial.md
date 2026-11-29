@@ -7,7 +7,7 @@ much memory it takes, and how reliably connections stay up. That decides
 whether this becomes IRCage Plus's main feature.
 
 ```
-app ──TLS 6698──▶ soju (irc.ircage.com) ──each user from their own IPv6──▶ DALnet, EFnet
+app ──TLS 6698──▶ soju (bouncer.ircage.com) ──each user from their own IPv6──▶ DALnet, EFnet
                     │ login check
                     ▼
                   push relay, 127.0.0.1:8090 ──SASL──▶ Ergo (is the IRCage password right?)
@@ -19,9 +19,10 @@ app ──TLS 6698──▶ soju (irc.ircage.com) ──each user from their own
 
 - **soju 0.11.1**, built from source with a pinned Go (checksum checked) and
   soju's tag checked against its commit. It runs as the service `soju`,
-  listening on port **6698** with TLS, using the same Let's Encrypt
-  certificate as irc.ircage.com. Data is in `/var/lib/soju/main.db`, backed
-  up nightly with the rest.
+  listening on port **6698** with TLS as **bouncer.ircage.com** (same
+  server, its own name and Let's Encrypt certificate: the app keys networks
+  by name and treats irc.ircage.com as IRCage's own server). Data is in
+  `/var/lib/soju/main.db`, backed up nightly with the rest.
 - **Logins are IRCage accounts.** soju asks the push relay (`auth http`),
   on the loopback address only, and the relay checks the name and password
   with Ergo over SASL (`server/push-relay/src/bouncer.js`). Only names in
@@ -65,12 +66,16 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
    (IRCage's: `2600:1900:4020:d20::`, in the range
    `2600:1900:4020:d20::/96`).
 
-2. **Install or update:** `cd ~/mircmobile && git pull && cd server/irc &&
-   sudo ./install.sh`. The first time, building soju takes several
-   minutes. The last line says `Bouncer trial: irc.ircage.com:6698
-   (active), 2600:…/96`.
+2. **DNS:** in Cloudflare, an A record `bouncer` → `34.26.207.106`,
+   **DNS only** (grey cloud), like `irc`.
 
-3. **Check the extra addresses work.** Take an address from the range
+3. **Install or update:** `cd ~/mircmobile && git pull && cd server/irc &&
+   sudo ./install.sh`. The first time, building soju takes several
+   minutes. The last line says `Bouncer trial: bouncer.ircage.com:6698
+   (active), 2600:…/96`. If it says irc.ircage.com, the DNS record
+   wasn't there yet: add it and run it again.
+
+4. **Check the extra addresses work.** Take an address from the range
    other than the VM's own (for IRCage's range, `2600:1900:4020:d20::42`):
 
    ```sh
@@ -81,7 +86,7 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
    delivering the range to the VM and every user would share one address;
    stop there and tell the developer.
 
-4. **Add testers:** one IRCage name per line, in lowercase:
+5. **Add testers:** one IRCage name per line, in lowercase:
 
    ```sh
    sudo nano /etc/ircage-push/bouncer-testers
@@ -94,9 +99,9 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
 In the app, on the welcome screen:
 
 1. **Advanced options → Username:** your IRCage name, in lowercase.
-2. **Add your own network:** `irc.ircage.com`, port **6698**, TLS on,
+2. **Add your own network:** `bouncer.ircage.com`, port **6698**, TLS on,
    **Server password:** your IRCage password. Connect.
-3. The bouncer opens as **irc.ircage.com (bouncer)**. In its server
+3. The bouncer opens as **bouncer.ircage.com (bouncer)**. In its server
    messages, add networks (at most 3):
 
    ```
@@ -143,4 +148,6 @@ from a menu instead of BouncerServ.
 - By hand on a Mac against Ergo 2.19.1 and soju 0.11.1 built from the same
   commit: a tester's IRCage password logs in to soju, a wrong one and a
   non-tester don't; three networks connect and a fourth is refused.
-- Not yet: the build and IPv6 on the VM, and DALnet and EFnet themselves.
+- On the VM (Nov 29, 2026): the build, and sending from another address in
+  the /96 (`curl --interface 2600:1900:4020:d20::42` printed it back).
+- Not yet: DALnet and EFnet themselves.
