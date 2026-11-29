@@ -24,6 +24,7 @@ import 'package:irc_client/features/chat/application/conversations.dart';
 import 'package:irc_client/features/chat/application/panel_prefs.dart';
 import 'package:irc_client/features/chat/presentation/change_nick_dialog.dart';
 import 'package:irc_client/features/chat/presentation/chat_screen.dart';
+import 'package:irc_client/features/chat/presentation/edit_network.dart';
 import 'package:irc_client/features/chat/presentation/find_in_chat.dart';
 import 'package:irc_client/features/discovery/presentation/room_browser_screen.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
@@ -129,6 +130,13 @@ class _ChatShellState extends ConsumerState<ChatShell> {
     createRoom: () => showCreateRoomDialog(context, ref),
     appearance: () => context.push('/appearance'),
     closeNetwork: (id) => ChatScreen.closeNetwork(context, ref, id),
+    canEdit: (id) => canEditNetwork(ref, id),
+    editNetwork: (id) => editAddedNetwork(
+      context,
+      ref,
+      id,
+      close: (id) => ChatScreen.closeNetwork(context, ref, id),
+    ),
   );
 
   Future<void> _quickSwitch(BuildContext context) async {

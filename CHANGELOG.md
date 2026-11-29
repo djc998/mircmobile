@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Edit or remove a network you added, from chat** (iOS, Android, macOS):
+  **Edit** in the network's menu (You → ⋮) and in its server info sheet
+  opens the same form as the welcome screen, to change the server, port,
+  TLS, name or server password, or remove it. Save and connect reconnects
+  with the change. Before, this was only on the welcome screen.
 - **Bouncer trial (server).** `install.sh` now sets up soju on
   bouncer.ircage.com:6698 (its own name, so the app doesn't take it for
   IRCage's own server) for a few testers to stay online on DALnet and
