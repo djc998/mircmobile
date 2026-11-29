@@ -312,8 +312,9 @@ void main() {
     final name = account('ann');
     await (await Line.register(name)).close();
     final c = await Line.login(name, caps: ['draft/webpush']);
-    // The server's key, which the push relay checks its pushes against.
-    expect(c.lines.join('\n'), contains('VAPID='));
+    // The server's key, which the push relay checks its pushes against
+    // (ISUPPORT can arrive just after the welcome, so wait for it).
+    expect(await c.waitFor((l) => l.contains('VAPID=')), contains('VAPID='));
     // RFC 8291's example subscription keys (any valid P-256 key works).
     // Ergo sends a test push to the endpoint first and refuses it if that
     // fails; it only sends to public HTTPS addresses, so this one (which
