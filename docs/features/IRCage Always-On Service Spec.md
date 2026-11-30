@@ -28,7 +28,7 @@ IRCage will run its own IRC network at irc.ircage.com where users stay online ev
 | Server | **Free e2-micro, move later** | Plan on a few hundred always-on users, not 1,000. Outbound data past ~1 GB/month is billed. The install script sets up memory, disk and traffic alerts. |
 | Email at sign-up | **Required and verified** | Ergo sends a code by email through an outside sender (Resend or Amazon SES; free at this size). Sign-up gains a "check your email" step, typed in the app. Password reset by email for everyone. |
 | Starter channels | **#ircage and #help** | Joined automatically; you moderate both at launch. |
-| Outside networks | **Plus-only, in v1, as M6, with a trial right after push** | soju on the same server. Risks: Libera and OFTC limit connections per IP (ask their staff for a bouncer exemption before launch), Libera wants SASL from cloud IP ranges, and soju adds memory. Launch with a cap, such as 3 outside networks per Plus user. |
+| Outside networks | **Free: 1 network for 24 hours; Plus: 5, always** (changed Nov 30, 2026, was Plus-only; [plans](../plans.md)). In v1, as M6, with a trial right after push | soju on the same server. Risks: Libera and OFTC limit connections per IP (ask their staff for a bouncer exemption before launch), Libera wants SASL from cloud IP ranges, and soju adds memory. The testers' cap is 3. |
 | 1:1 messages | **Plain IRC DMs** | As the app does now; photos, files and calls stay on share.ircage.com. |
 
 ## Architecture
@@ -371,7 +371,7 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 **M6 — Outside networks for Plus (soju)**
 
 - [ ] Ask Libera.Chat and OFTC staff about a bouncer exemption for the server's IP
-- [~] soju on the VM, accounts tied to IRCage accounts, a cap of 3 outside networks per user (done); Plus-only (testers list for now; [proposal for Free and Plus](../plans.md))
+- [~] soju on the VM, accounts tied to IRCage accounts, a cap of 3 outside networks per user (done); Plus-only no longer: Free 1, Plus 5 ([plans](../plans.md)); testers list until that's built
 - [x] The app adds outside networks through soju, in one tap: automatic bouncer sign-in, a server-kept list of checked networks with pinned certificates, a daily fingerprint check with alerts, and plain-words errors ([plan](../bouncer-trial.md#making-it-one-tap-plan-for-m6))
 - [ ] Push for outside networks through the same relay (soju supports the same Web Push)
 

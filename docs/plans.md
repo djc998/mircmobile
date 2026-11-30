@@ -1,10 +1,18 @@
 # Free and Plus: the bouncer as a subscription
 
-**Proposal, Nov 30, 2026. Not decided and not built.** It extends the plans
+**Decided Nov 30, 2026; not built.** It extends the plans
 in the [Always-On spec](features/IRCage%20Always-On%20Service%20Spec.md)
 (price, RevenueCat and the IRCage network's 7-day free window are decided
-there). The spec made outside networks Plus-only; this proposes a small
-free tier.
+there). The spec made outside networks Plus-only; that changed: free users
+get one.
+
+| Decision | What it means |
+|---|---|
+| Free | 1 Always on network, 24 hours after leaving (always for the first 7 days) |
+| Plus | 5 Always on networks, always on |
+| Ads | Shown to free users from launch; **Plus removes them all** |
+
+The numbers live on the server and are revisited after measuring.
 
 ## How IRCCloud does it
 
@@ -12,7 +20,7 @@ Read from irccloud.com/pricing and /faq on Nov 30, 2026. Their page loads
 prices by script and showed none to us; the spec's $6/month and $60/year
 are **unconfirmed**.
 
-| | IRCCloud Free | IRCCloud paid | IRCage now | Proposed Free | Proposed Plus |
+| | IRCCloud Free | IRCCloud paid | IRCage now | Our Free | Our Plus |
 |---|---|---|---|---|---|
 | Outside networks kept online | 2 | Unlimited | 3, testers only | 1 | 5 |
 | Stays online after you leave | 2 hours (permanent for the first 7 days) | Always | Always | 24 hours (always for the first 7 days) | Always |
@@ -23,6 +31,7 @@ are **unconfirmed**.
 | File sharing | 100 MB | Unlimited | 25 MB a file, temporary | Same as now | Same as now |
 | Other IRC apps through the bouncer | No | Yes | Works, untested | No | Yes, after testing |
 | Log export | Listed | Yes | No | No | Later |
+| Ads | Not checked | Not checked | None | Yes (phones and tablets; house ads on the Mac) | None |
 | Price | $0 | Unconfirmed | n/a | $0 | $1.99 / month, $19.99 / year |
 
 **Where IRCage is ahead:** unlimited Direct networks free, end-to-end
@@ -97,11 +106,39 @@ Change on the server, not in the app: `free_networks`, `free_hours`,
 | 4 | Push notifications for Always on networks (soju Web Push through the same relay) | Nothing; people paying expect it |
 | 5 | RevenueCat: products, paywall, webhooks, restore | Your App Store Connect and Play agreements, bank and tax details, RevenueCat account |
 | 6 | Free tier for new accounts, a few at a time | Steps 2 to 5 |
-| 7 | Web checkout, ads (the spec's M5), history limits | Later |
+| 7 | Ads for free users, off for Plus (below) | Step 5, so Plus can remove them on day one; your AdMob account |
+| 8 | Web checkout, history limits | Later |
 
-## For you to decide
+## Ads
 
-1. The numbers: Free 1 network and 24 hours, Plus 5 networks?
-2. Free limited tier, or Plus-only as the spec says?
-3. Ads at launch? The spec says yes. Selling Plus first keeps "no ads, no
-   tracking" true for the launch; ads can come later.
+As in the [spec](features/IRCage%20Always-On%20Service%20Spec.md#ads):
+banner under the channel list, a "Sponsored" row in the room finder, one
+native ad at the "new messages" divider, none in private messages or by the
+typing box. AdMob on iPhone, iPad and Android; on the Mac, "Get Plus" cards
+in the same places.
+
+- **Plus removes every ad**, on every device signed in to the account. The
+  app checks the plan (`/v1/me` and RevenueCat) before it loads the ad
+  library, so Plus users load no ads and send nothing to AdMob. After a
+  purchase the ads go at once; offline, the last known plan counts.
+- **Who sees them:** everyone without Plus, signed in to IRCage or not.
+- Off in adult rooms, and wherever Hide adult rooms would hide one.
+- Remote Config switches each placement off without an app update.
+
+**Ship in the same release as the ads, not after:**
+
+- The app and store texts promise "no ads, no analytics, no tracking"; all
+  of these change: App Privacy labels, Play Data safety,
+  `PrivacyInfo.xcprivacy` (`NSPrivacyTracking`), the privacy policy, store
+  descriptions, ircage.com and the app's own text.
+- Consent (Google UMP) and Apple's tracking prompt (ATT). The app works the
+  same when people refuse.
+- **Check AdMob's rules on user-generated chat first.** We can't see or
+  remove messages on other networks, so decide where ads may run (for
+  example only Discover and the channel list) before building placements
+  inside chats.
+
+## Questions still open
+
+1. AdMob and user-generated content on networks we don't run (above).
+2. Memory per network, before opening the free tier.

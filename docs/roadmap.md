@@ -32,6 +32,13 @@ since is in the [CHANGELOG](../CHANGELOG.md).
       the App Store and Google Play require it. Do it before the next
       store release.
 - [ ] Try Always on logins on Libera.Chat and DALnet from a new build
+- [ ] **Correct the texts that are already wrong:** `website/privacy.html`
+      ("In short"), `website/index.html`, and the store texts in
+      [app-store.md](app-store.md) and [google-play.md](google-play.md)
+      say "no account(s)" and that chats go only between the device and the
+      networks. IRCage has accounts, and its network and Always on keep
+      messages on our server. ("No ads, no tracking" stays true until the
+      ads ship, then changes with them.)
 - [ ] Update the App Store and Play privacy answers; upload `website/`
 - [ ] Register #ircage and #help; deploy picture-host
 - [ ] Push checked on a real Android phone
@@ -39,13 +46,16 @@ since is in the [CHANGELOG](../CHANGELOG.md).
 - [ ] Ask DALnet, Libera.Chat and OFTC staff about the bouncer
 - [ ] Release 1.2.0 (when you say)
 
-## Next: Plus, the bouncer as a subscription ([plans.md](plans.md), proposal)
+## Next: Plus, the bouncer as a subscription ([plans.md](plans.md))
 
-- [ ] Decide the limits (Free 1 network and 24 hours, Plus 5 networks?)
+- [x] Limits decided: Free 1 network for 24 hours (always for the first 7
+      days), Plus 5 networks always
 - [ ] Tier service: plans, `/v1/me`, bouncer login by plan, limits, offline
       after the window, warning push
 - [ ] Push notifications for Always on networks (soju Web Push)
 - [ ] RevenueCat: products, paywall, restore, webhooks (M5)
+- [ ] Ads for free users, all removed by Plus; check AdMob's rules on chat,
+      then consent, ATT and the store and privacy texts in the same release
 - [ ] Open the free tier a few accounts at a time
 - [ ] Operator tools and a report inbox for the IRCage network (M4)
 
@@ -60,7 +70,7 @@ since is in the [CHANGELOG](../CHANGELOG.md).
 ## Later
 
 - [ ] IRCv3 drafts: redaction, reactions, multiline, metadata
-- [ ] History limits for free users, web checkout, ads
+- [ ] History limits for free users, web checkout
       ([spec](features/IRCage%20Always-On%20Service%20Spec.md), M5)
 - [ ] Other IRC apps through IRCage's bouncer; log export
 - [ ] Calls: ring when the app is closed, group calls, screen sharing
