@@ -1,5 +1,5 @@
 {
-  "_comment": "IRC networks the app lists to add, and the IRCage bouncer can keep you on (docs/features/networks.md). Served by the push relay at /v1/bouncer/networks. Each server and port is checked to answer (ircage-bouncer-networks check). certfp pins a self-signed certificate (SHA-512) that's the same on every server of the network; alwaysOn false marks a self-signed network whose servers each have their own certificate, which the bouncer can't pin, so it's direct only. adult marks a network where about a third or more of the people are in adult rooms; the app hides it with Hide adult rooms. users is a snapshot, refreshed on the server by ircage-bouncer-networks count. Surveyed Nov 30, 2026, starting from the networks netsplit.de ranks largest.",
+  "_comment": "IRC networks the app lists to add, and the IRCage bouncer can keep you on (docs/features/networks.md). Served by the push relay at /v1/bouncer/networks. Each server and port is checked to answer (ircage-bouncer-networks check). certfp pins a self-signed certificate (SHA-512) that's the same on every server of the network; alwaysOn false marks a self-signed network whose servers each have their own certificate, which the bouncer can't pin, so it's direct only. adult marks a network where about a third or more of the people are in adult rooms; the app hides it with Hide adult rooms. login is how the bouncer can log in to a registered nickname: certificate (the network offers SASL EXTERNAL: a certificate linked once, no password kept), password (SASL PLAIN, kept by the bouncer), nickserv (no SASL: NickServ IDENTIFY after connecting, kept by the bouncer) or none (no services, or not encrypted). users is a snapshot, refreshed on the server by ircage-bouncer-networks count. Surveyed Nov 30, 2026, starting from the networks netsplit.de ranks largest.",
   "networks": [
     {
       "id": "libera",
@@ -10,7 +10,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 31359
+      "users": 31359,
+      "login": "certificate"
     },
     {
       "id": "hybridirc",
@@ -21,7 +22,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 21707
+      "users": 21707,
+      "login": "certificate"
     },
     {
       "id": "undernet",
@@ -32,7 +34,8 @@
       "tls": false,
       "ipv6": false,
       "certfp": null,
-      "users": 17765
+      "users": 17765,
+      "login": "none"
     },
     {
       "id": "ircnet",
@@ -43,7 +46,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": "24:9F:2C:06:A0:0C:27:9C:6F:48:23:41:63:E6:F3:0D:30:DD:52:C4:E5:82:49:A6:91:A3:71:CD:48:85:9F:6B:6D:2D:96:F7:FF:77:83:60:93:E9:A5:E2:D1:75:5E:C3:0D:5F:7D:16:4D:8B:0E:07:58:E0:32:40:DD:9C:F0:B6",
-      "users": 15699
+      "users": 15699,
+      "login": "none"
     },
     {
       "id": "freeunibg",
@@ -55,7 +59,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": 10887
+      "users": 10887,
+      "login": "nickserv"
     },
     {
       "id": "efnet",
@@ -66,7 +71,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": "C4:F6:41:73:EE:5F:CE:2E:BD:66:B3:68:8E:50:64:B6:9C:EF:3C:61:DB:6D:7F:71:04:1F:94:44:B2:E2:5D:02:E4:4A:0B:AB:39:71:C0:0F:EF:A9:21:39:DE:AF:58:F6:1E:11:9D:0F:88:AE:87:B7:F0:1A:35:A0:57:9D:3A:54",
-      "users": 8371
+      "users": 8371,
+      "login": "none"
     },
     {
       "id": "p2p-net",
@@ -77,7 +83,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 7425
+      "users": 7425,
+      "login": "nickserv"
     },
     {
       "id": "dalnet",
@@ -88,7 +95,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 7052
+      "users": 7052,
+      "login": "nickserv"
     },
     {
       "id": "chatzona",
@@ -99,7 +107,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": "EE:B2:5A:94:32:18:5D:21:59:A0:73:9E:47:CF:47:48:C5:0F:0D:14:0E:FB:0D:12:3C:E8:C8:6D:DA:37:94:FC:FA:10:43:83:BB:0D:FF:38:CB:EA:29:EE:62:5B:13:EB:0C:5A:6D:4C:6C:F8:07:D5:09:22:6B:81:5A:B7:3A:4B",
-      "users": 6915
+      "users": 6915,
+      "login": "certificate"
     },
     {
       "id": "freenode",
@@ -110,7 +119,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 5931
+      "users": 5931,
+      "login": "certificate"
     },
     {
       "id": "quakenet",
@@ -121,7 +131,8 @@
       "tls": false,
       "ipv6": false,
       "certfp": null,
-      "users": 5350
+      "users": 5350,
+      "login": "none"
     },
     {
       "id": "hackint",
@@ -132,7 +143,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 5267
+      "users": 5267,
+      "login": "certificate"
     },
     {
       "id": "simosnap",
@@ -143,7 +155,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 4381
+      "users": 4381,
+      "login": "certificate"
     },
     {
       "id": "ayochat",
@@ -155,7 +168,8 @@
       "ipv6": false,
       "certfp": null,
       "alwaysOn": false,
-      "users": 3961
+      "users": 3961,
+      "login": "nickserv"
     },
     {
       "id": "europnet",
@@ -167,7 +181,8 @@
       "ipv6": true,
       "certfp": null,
       "adult": true,
-      "users": 3790
+      "users": 3790,
+      "login": "certificate"
     },
     {
       "id": "linknet",
@@ -179,7 +194,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": 2402
+      "users": 2402,
+      "login": "nickserv"
     },
     {
       "id": "kampungchat",
@@ -190,7 +206,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 2385
+      "users": 2385,
+      "login": "password"
     },
     {
       "id": "ptirc",
@@ -201,7 +218,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 2371
+      "users": 2371,
+      "login": "certificate"
     },
     {
       "id": "gamesurge",
@@ -213,7 +231,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": 1962
+      "users": 1962,
+      "login": "none"
     },
     {
       "id": "animefriends",
@@ -224,7 +243,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1820
+      "users": 1820,
+      "login": "certificate"
     },
     {
       "id": "abjects",
@@ -235,7 +255,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1766
+      "users": 1766,
+      "login": "certificate"
     },
     {
       "id": "synirc",
@@ -246,7 +267,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1602
+      "users": 1602,
+      "login": "certificate"
     },
     {
       "id": "digitalirc",
@@ -257,7 +279,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1545
+      "users": 1545,
+      "login": "certificate"
     },
     {
       "id": "explosionirc",
@@ -269,7 +292,8 @@
       "ipv6": false,
       "certfp": null,
       "alwaysOn": false,
-      "users": 1493
+      "users": 1493,
+      "login": "certificate"
     },
     {
       "id": "esper",
@@ -280,7 +304,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1383
+      "users": 1383,
+      "login": "password"
     },
     {
       "id": "irc-nerds",
@@ -291,7 +316,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 1214
+      "users": 1214,
+      "login": "certificate"
     },
     {
       "id": "irchighway",
@@ -303,7 +329,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": 1173
+      "users": 1173,
+      "login": "password"
     },
     {
       "id": "snoonet",
@@ -314,7 +341,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1142
+      "users": 1142,
+      "login": "certificate"
     },
     {
       "id": "darkfasel",
@@ -325,7 +353,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1133
+      "users": 1133,
+      "login": "nickserv"
     },
     {
       "id": "scenep2p",
@@ -336,7 +365,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1128
+      "users": 1128,
+      "login": "certificate"
     },
     {
       "id": "chattersnet",
@@ -347,7 +377,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 1055
+      "users": 1055,
+      "login": "certificate"
     },
     {
       "id": "shelltalk",
@@ -358,7 +389,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 1044
+      "users": 1044,
+      "login": "nickserv"
     },
     {
       "id": "twistednet",
@@ -369,7 +401,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 830
+      "users": 830,
+      "login": "certificate"
     },
     {
       "id": "orixon",
@@ -380,7 +413,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 826
+      "users": 826,
+      "login": "certificate"
     },
     {
       "id": "bgirc",
@@ -391,7 +425,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 778
+      "users": 778,
+      "login": "password"
     },
     {
       "id": "tilde",
@@ -402,7 +437,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 726
+      "users": 726,
+      "login": "password"
     },
     {
       "id": "dejatoons",
@@ -414,7 +450,8 @@
       "ipv6": false,
       "certfp": null,
       "alwaysOn": false,
-      "users": 711
+      "users": 711,
+      "login": "certificate"
     },
     {
       "id": "slashnet",
@@ -425,7 +462,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 683
+      "users": 683,
+      "login": "nickserv"
     },
     {
       "id": "abandoned-irc",
@@ -436,7 +474,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 629
+      "users": 629,
+      "login": "certificate"
     },
     {
       "id": "furnet",
@@ -448,7 +487,8 @@
       "ipv6": false,
       "certfp": null,
       "alwaysOn": false,
-      "users": 565
+      "users": 565,
+      "login": "certificate"
     },
     {
       "id": "euirc",
@@ -459,7 +499,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 558
+      "users": 558,
+      "login": "nickserv"
     },
     {
       "id": "geeknode",
@@ -470,7 +511,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 528
+      "users": 528,
+      "login": "password"
     },
     {
       "id": "geekshed",
@@ -481,7 +523,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 479
+      "users": 479,
+      "login": "nickserv"
     },
     {
       "id": "mindforge",
@@ -492,7 +535,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": "96:92:65:1E:35:E6:76:31:18:60:6F:C9:3D:44:9F:4E:4F:6E:15:41:69:15:67:CA:0D:D0:CE:13:D6:1A:48:AA:90:78:0F:9E:4A:E8:38:51:F3:EA:7E:DA:91:B1:F3:F9:95:4D:4D:6F:B1:16:43:DA:3F:07:F9:32:15:05:08:D9",
-      "users": 430
+      "users": 430,
+      "login": "password"
     },
     {
       "id": "sorcery",
@@ -504,7 +548,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": 374
+      "users": 374,
+      "login": "certificate"
     },
     {
       "id": "rezosup",
@@ -515,7 +560,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 365
+      "users": 365,
+      "login": "certificate"
     },
     {
       "id": "brasirc",
@@ -526,7 +572,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 358
+      "users": 358,
+      "login": "certificate"
     },
     {
       "id": "afternet",
@@ -537,7 +584,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 332
+      "users": 332,
+      "login": "password"
     },
     {
       "id": "transadvice",
@@ -548,7 +596,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 320
+      "users": 320,
+      "login": "certificate"
     },
     {
       "id": "zenet",
@@ -559,7 +608,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 302
+      "users": 302,
+      "login": "certificate"
     },
     {
       "id": "swiftirc",
@@ -570,7 +620,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 298
+      "users": 298,
+      "login": "certificate"
     },
     {
       "id": "aitvaras",
@@ -581,7 +632,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 287
+      "users": 287,
+      "login": "certificate"
     },
     {
       "id": "epiknet",
@@ -592,7 +644,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 276
+      "users": 276,
+      "login": "certificate"
     },
     {
       "id": "pirc",
@@ -603,7 +656,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 272
+      "users": 272,
+      "login": "certificate"
     },
     {
       "id": "chatlounge",
@@ -614,7 +668,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 264
+      "users": 264,
+      "login": "password"
     },
     {
       "id": "azzurra",
@@ -625,7 +680,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 256
+      "users": 256,
+      "login": "nickserv"
     },
     {
       "id": "wetfish",
@@ -636,7 +692,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 252
+      "users": 252,
+      "login": "nickserv"
     },
     {
       "id": "darkworld",
@@ -647,7 +704,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 252
+      "users": 252,
+      "login": "certificate"
     },
     {
       "id": "darkmyst",
@@ -658,7 +716,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 250
+      "users": 250,
+      "login": "password"
     },
     {
       "id": "atrum",
@@ -670,7 +729,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": 229
+      "users": 229,
+      "login": "nickserv"
     },
     {
       "id": "lunarirc",
@@ -681,7 +741,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 227
+      "users": 227,
+      "login": "password"
     },
     {
       "id": "smurfnet",
@@ -692,7 +753,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": "61:4E:AC:E3:C9:D4:D4:6C:DD:F9:31:B5:0B:43:96:FF:50:55:BE:8D:8F:86:EF:AF:93:59:01:0F:00:80:3D:A8:A5:38:2E:20:87:9C:9F:62:AE:09:AC:BB:24:59:7F:E7:99:27:CB:7D:C5:44:73:87:A3:66:EC:11:1A:96:64:29",
-      "users": 209
+      "users": 209,
+      "login": "nickserv"
     },
     {
       "id": "german-elite",
@@ -703,7 +765,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 209
+      "users": 209,
+      "login": "certificate"
     },
     {
       "id": "newnet",
@@ -714,7 +777,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": 203
+      "users": 203,
+      "login": "certificate"
     },
     {
       "id": "librairc",
@@ -725,7 +789,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 194
+      "users": 194,
+      "login": "certificate"
     },
     {
       "id": "austnet",
@@ -736,7 +801,8 @@
       "tls": true,
       "ipv6": false,
       "certfp": null,
-      "users": 190
+      "users": 190,
+      "login": "password"
     },
     {
       "id": "oftc",
@@ -747,7 +813,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": null
+      "users": null,
+      "login": "nickserv"
     },
     {
       "id": "rizon",
@@ -758,7 +825,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": null
+      "users": null,
+      "login": "password"
     },
     {
       "id": "global-irc",
@@ -770,7 +838,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": null
+      "users": null,
+      "login": "certificate"
     },
     {
       "id": "ptnet",
@@ -781,7 +850,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": null,
-      "users": null
+      "users": null,
+      "login": "nickserv"
     },
     {
       "id": "skychatz",
@@ -793,7 +863,8 @@
       "ipv6": false,
       "certfp": null,
       "alwaysOn": false,
-      "users": null
+      "users": null,
+      "login": "certificate"
     },
     {
       "id": "gimpnet",
@@ -805,7 +876,8 @@
       "ipv6": true,
       "certfp": null,
       "alwaysOn": false,
-      "users": null
+      "users": null,
+      "login": "certificate"
     },
     {
       "id": "allnightcafe",
@@ -816,7 +888,8 @@
       "tls": true,
       "ipv6": true,
       "certfp": "AC:82:A7:17:55:25:63:07:48:CD:3D:17:EF:CD:E0:95:50:B9:7B:0C:7D:E9:B0:21:AF:22:69:A3:D6:D0:70:FC:90:04:91:15:2D:16:33:E1:30:D0:6C:55:1C:24:61:DD:36:32:A0:69:4C:C1:B7:CB:90:85:9B:96:BE:18:35:61",
-      "users": null
+      "users": null,
+      "login": "certificate"
     },
     {
       "id": "2600net",
@@ -827,7 +900,8 @@
       "tls": false,
       "ipv6": true,
       "certfp": null,
-      "users": null
+      "users": null,
+      "login": "none"
     },
     {
       "id": "desirenet",
@@ -838,7 +912,8 @@
       "tls": false,
       "ipv6": false,
       "certfp": null,
-      "users": null
+      "users": null,
+      "login": "none"
     },
     {
       "id": "magnet",
@@ -849,7 +924,8 @@
       "tls": false,
       "ipv6": true,
       "certfp": null,
-      "users": null
+      "users": null,
+      "login": "none"
     },
     {
       "id": "unifiedchat",
@@ -861,7 +937,8 @@
       "ipv6": false,
       "certfp": null,
       "alwaysOn": false,
-      "users": null
+      "users": null,
+      "login": "certificate"
     }
   ]
 }

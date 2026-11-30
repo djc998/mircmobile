@@ -7,6 +7,7 @@ import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/irc/irc_transport.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/connection/presentation/add_network_sheet.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/ircage/application/ircage_bouncer.dart';
 import 'package:irc_client/features/ircage/data/outside_networks.dart';
@@ -43,6 +44,7 @@ final List<OutsideNetwork> _list = [
     tls: true,
     users: 31359,
     description: 'Free and open-source software.',
+    login: OutsideLogin.certificate,
   ),
   const OutsideNetwork(
     id: 'europnet',
@@ -82,6 +84,223 @@ final List<OutsideNetwork> _list = [
 const _caps = 'batch message-tags sasl server-time soju.im/bouncer-networks';
 
 void main() {
+  group('Always on logins', () {
+    const rizon = OutsideNetwork(
+      id: 'rizon',
+      name: 'Rizon',
+      addr: 'ircs://irc.rizon.net:6697',
+      tls: true,
+      login: OutsideLogin.password,
+    );
+    const dalnet = OutsideNetwork(
+      id: 'dalnet',
+      name: 'DALnet',
+      addr: 'ircs://ipv6.dal.net:6697',
+      tls: true,
+      login: OutsideLogin.nickserv,
+    );
+    const pw = r'pa ss"w\d';
+
+    test('the bouncer commands for each kind of login', () {
+      expect(
+        loginCommands(
+          _list.first,
+          name: 'Libera.Chat',
+          account: 'dj',
+          password: pw,
+          nick: 'dj',
+        ),
+        [
+          'certfp generate -network "Libera.Chat"',
+          'network update "Libera.Chat"',
+        ],
+      );
+      expect(
+        loginCommands(
+          rizon,
+          name: 'Rizon',
+          account: 'acct',
+          password: pw,
+          nick: 'dj',
+        ),
+        [
+          r'sasl set-plain -network "Rizon" "acct" "pa ss\"w\\d"',
+          'network update "Rizon"',
+        ],
+      );
+      // DALnet's NickServ, and only the current nickname's password.
+      expect(
+        loginCommands(
+          dalnet,
+          name: 'DALnet',
+          account: 'dj',
+          password: 'pw',
+          nick: 'dj',
+        ),
+        [
+          [
+            'network update "DALnet" -connect-command',
+            '"PRIVMSG NickServ@services.dal.net :IDENTIFY pw"',
+          ].join(' '),
+        ],
+      );
+      expect(
+        loginCommands(
+          _list.firstWhere((n) => n.id == 'undernet'),
+          name: 'Undernet',
+          account: 'dj',
+          password: 'pw',
+          nick: 'dj',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('no login without encryption, whatever the list says', () {
+      final n = OutsideNetwork.fromJson({
+        'id': 'x',
+        'name': 'X',
+        'addr': 'irc+insecure://irc.x.org:6667',
+        'tls': false,
+        'login': 'password',
+      })!;
+      expect(n.login, OutsideLogin.none);
+      expect(
+        OutsideNetwork.fromJson({
+          'id': 'x',
+          'name': 'X',
+          'addr': 'ircs://irc.x.org:6697',
+          'tls': true,
+          'login': 'certificate',
+        })!.login,
+        OutsideLogin.certificate,
+      );
+    });
+
+    test('what the sheet says happens to the password', () {
+      expect(alwaysOnLoginNote(_list.first), contains("isn't kept"));
+      expect(alwaysOnLoginNote(rizon), contains('keeps this password'));
+      expect(alwaysOnLoginNote(dalnet), contains('deleted when you remove'));
+      expect(
+        alwaysOnLoginNote(_list.firstWhere((n) => n.id == 'efnet')),
+        isNull,
+      );
+    });
+  });
+
+  testWidgets('Always on with a login: a certificate, the password used once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemoryKeyValueStore({'ircageBouncerUsed': '1'});
+    final secrets = MemorySecretStore();
+    await IrcageAccountRepository(
+      store,
+      secrets,
+    ).save(const IrcageCredentials(account: 'DJC998', password: 'pw'));
+    final transports = <_Transport>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(store),
+          secretStoreProvider.overrideWithValue(secrets),
+          outsideNetworksServiceProvider.overrideWithValue(_Networks()),
+          transportFactoryProvider.overrideWithValue((
+            host,
+            port, {
+            required useTls,
+            trustedFingerprints = const {},
+          }) {
+            final t = _Transport();
+            transports.add(t);
+            return t;
+          }),
+        ],
+        child: const IrcApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bouncer = transports.single;
+    bouncer.incoming
+      ..add(':bnc CAP * LS :$_caps')
+      ..add(':bnc CAP * ACK :$_caps')
+      ..add('AUTHENTICATE +')
+      ..add(':bnc 903 djc998 :SASL authentication successful')
+      ..add(':bnc 001 djc998 :Welcome to soju');
+    await tester.pumpAndSettle();
+
+    final add = find.descendant(
+      of: find.ancestor(
+        of: find.text('Libera.Chat'),
+        matching: find.byType(InkWell),
+      ),
+      matching: find.byType(OutlinedButton),
+    );
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'dj');
+    await tester.tap(find.text('I have a registered nickname'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("The password isn't kept"), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      'secret',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add Libera.Chat'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      bouncer.written,
+      contains(
+        startsWith(
+          'PRIVMSG BouncerServ :network create -addr ircs://irc.libera.chat:6697',
+        ),
+      ),
+    );
+
+    // The bouncer lists it; the app opens its own connection to it.
+    bouncer.incoming.add(
+      'BOUNCER NETWORK 9 name=Libera.Chat;host=irc.libera.chat;state=connected',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      bouncer.written,
+      containsAllInOrder([
+        'PRIVMSG BouncerServ :certfp generate -network "Libera.Chat"',
+        'PRIVMSG BouncerServ :network update "Libera.Chat"',
+      ]),
+    );
+    final libera = transports.last;
+    libera.incoming.add(':bnc 001 dj :Welcome');
+    // The reconnect with the certificate.
+    bouncer.incoming.add('BOUNCER NETWORK 9 state=connecting');
+    await tester.pump(const Duration(milliseconds: 500));
+    bouncer.incoming.add('BOUNCER NETWORK 9 state=connected');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      libera.written,
+      containsAllInOrder([
+        'PRIVMSG NickServ :IDENTIFY secret',
+        'PRIVMSG NickServ :CERT ADD',
+      ]),
+    );
+    // Nothing was told to keep the password.
+    expect(bouncer.written.where((l) => l.contains('secret')), isEmpty);
+    expect(store.values.values.join(), isNot(contains('secret')));
+    expect(secrets.values.values, isNot(contains('secret')));
+    // Its message follows the "Adding Libera.Chat" one.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('asked NickServ'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   group('the network list', () {
     test('counts, adult and always-on', () {
       final n = OutsideNetwork.fromJson({

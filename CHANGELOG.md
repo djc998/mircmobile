@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Log in to a registered nickname on Always on networks.** The Add
+  sheet (and the network's menu, for ones already added) asks for the
+  account and password. On Libera.Chat and most networks IRCage makes a
+  certificate and uses the password once to link it; the password isn't
+  kept. Elsewhere the bouncer keeps the password to log you in, and the
+  sheet says so. Never on unencrypted networks. The network list says
+  which way each network works (`login`); the server needs `install.sh`
+  run again. The privacy page and the store answers are updated.
 - **A list of about 80 IRC networks** on the IRCage service, largest first,
   each checked to answer on its own server: TLS where the network has it,
   a pinned certificate for self-signed ones that the bouncer can use, and

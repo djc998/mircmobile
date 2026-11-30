@@ -154,8 +154,15 @@ Matches `ios/Runner/PrivacyInfo.xcprivacy` and the privacy policy.
   - **User Content → Emails or Text Messages**: IRCage keeps messages
     (history for a year, and delivery while you're away); push
     notifications carry their text through Firebase and Apple.
+  - **Always on networks** (IRCage's bouncer keeps you on DALnet,
+    Libera.Chat…): their messages are kept for up to 90 days (the same
+    **Emails or Text Messages** type), and, when you log in to a
+    registered nickname there, its login: a certificate, or on some
+    networks the password (**Other User Content**, linked, App
+    Functionality).
 - Nothing else: no location, usage data, diagnostics or purchases.
-  Messages on other networks go to those networks, not to us.
+  Messages on networks you connect to directly (Direct) go to those
+  networks, not to us.
 
 The label will read **Data Linked to You: Contact Info, User Content,
 Identifiers** and **Data Not Linked to You: User Content**.

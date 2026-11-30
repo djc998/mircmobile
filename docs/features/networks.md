@@ -53,8 +53,9 @@ opens **Account (optional)**, for when it differs from the nickname, and
 device keychain and nowhere else, and used each time it connects: over
 SASL where the network has it, else by NickServ `IDENTIFY` once connected
 (DALnet). It can be changed later in the network's **Edit** form. Logins
-for Always on networks are a separate step, still to come: there, log in
-once it's connected.
+for Always on networks work too, as each network allows: a certificate
+where it can (the password used once, not kept), else a password the
+bouncer keeps; the sheet says which ([stay-online.md](stay-online.md)).
 
 A network without encryption says so in the sheet before you add it.
 Direct uses the app's own server for networks it already knew (Libera.Chat,
@@ -130,6 +131,11 @@ was surveyed directly from the network itself.
   whose name or topic is adult (the same words as Hide adult rooms). The
   app hides these networks while Hide adult rooms is on, and shows them
   when it's off. Nothing is left out of the list for being adult.
+- **`login`:** how the bouncer can log in to a registered nickname:
+  `certificate` where the network offers SASL EXTERNAL, `password` where
+  it offers only SASL PLAIN, `nickserv` with no SASL but NickServ, and
+  `none` for networks without services (EFnet, IRCnet, GameSurge) or
+  without encryption. Surveyed with `CAP LS` on Nov 30, 2026.
 - **`users`:** the network's own count when you sign in (the global users
   line). A snapshot in the file, refreshed weekly on the server.
 - **Left out:** networks whose host name no longer exists, that refused or

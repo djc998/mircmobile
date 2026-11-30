@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/irc/cap_negotiator.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
+import 'package:irc_client/core/irc/networks.dart';
+import 'package:irc_client/core/irc/services.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
@@ -145,6 +147,161 @@ Future<bool> removeOutsideNetwork(WidgetRef ref, BouncerNetwork network) async {
     'PRIVMSG BouncerServ :network delete ${quote(network.name)}',
   );
   return true;
+}
+
+/// BouncerServ commands that set up the login to [account] on the bouncer's
+/// network [name] (docs/features/stay-online.md):
+///
+/// - certificate: a certificate for this network, then a reconnect so it's
+///   used; [linkCertificate] then links it to the nickname.
+/// - password: SASL PLAIN, kept by the bouncer.
+/// - nickserv: NickServ IDENTIFY after connecting, kept by the bouncer.
+List<String> loginCommands(
+  OutsideNetwork network, {
+  required String name,
+  required String account,
+  required String password,
+  required String nick,
+}) {
+  final target = quote(name);
+  return switch (network.login) {
+    OutsideLogin.certificate => [
+      'certfp generate -network $target',
+      'network update $target',
+    ],
+    OutsideLogin.password => [
+      [
+        'sasl set-plain -network $target',
+        quote(account),
+        quote(password),
+      ].join(' '),
+      'network update $target',
+    ],
+    OutsideLogin.nickserv => [
+      [
+        'network update $target -connect-command',
+        quote(_identifyLine(network, account, password, nick)),
+      ].join(' '),
+    ],
+    OutsideLogin.none => const [],
+  };
+}
+
+String _identifyLine(
+  OutsideNetwork network,
+  String account,
+  String password,
+  String nick,
+) {
+  final m = NetworkServices(servicesFor(network.host))
+      .identifyAs(account, password, nick: nick);
+  return 'PRIVMSG ${m.target} :${m.text}';
+}
+
+/// What logging in on an Always on network came to.
+enum AlwaysOnLogin {
+  /// The bouncer has the login (password, nickserv), or the certificate
+  /// was sent to NickServ to link (certificate): its reply is in the
+  /// network's NickServ chat.
+  done,
+
+  /// The bouncer couldn't be reached.
+  notReachable,
+
+  /// The network isn't on the bouncer, or didn't connect in time.
+  notConnected,
+}
+
+/// Sets up the login to [account] on [network], once it's on the bouncer.
+/// For a certificate network it waits for the reconnect and then logs in
+/// once with [password], through the network's own connection, to link the
+/// certificate (soju doesn't keep messages to NickServ); the password isn't
+/// kept anywhere.
+Future<AlwaysOnLogin> logInAlwaysOn(
+  WidgetRef ref,
+  OutsideNetwork network, {
+  required String account,
+  required String password,
+  required String nick,
+  Duration wait = const Duration(seconds: 60),
+}) async {
+  final bouncer = await _connected(ref, const Duration(seconds: 20));
+  if (bouncer == null) return AlwaysOnLogin.notReachable;
+  final on = await _until(
+    () => findOnBouncer(ref.read(chatControllerProvider), network),
+    wait,
+  );
+  if (on == null) return AlwaysOnLogin.notConnected;
+  for (final command in loginCommands(
+    network,
+    name: on.name,
+    account: account,
+    password: password,
+    nick: nick,
+  )) {
+    bouncer.client.sendRaw('PRIVMSG BouncerServ :$command');
+  }
+  if (network.login != OutsideLogin.certificate) return AlwaysOnLogin.done;
+  return await linkCertificate(
+    ref,
+    on.id,
+    account: account,
+    password: password,
+    nick: nick,
+    services: NetworkServices(servicesFor(network.host)),
+    wait: wait,
+  );
+}
+
+/// After the reconnect with the new certificate: logs in once and asks
+/// NickServ to add the certificate in use (`CERT ADD`), so the bouncer
+/// logs in with it from then on.
+Future<AlwaysOnLogin> linkCertificate(
+  WidgetRef ref,
+  String bouncerNetworkId, {
+  required String account,
+  required String password,
+  required String nick,
+  required NetworkServices services,
+  Duration wait = const Duration(seconds: 60),
+}) async {
+  String? state() => bouncerNetworksOf(
+    ref.read(chatControllerProvider),
+  )[bouncerNetworkId]?.state;
+  // The reconnect: away from connected (briefly), then back.
+  await _until(
+    () => state() != 'connected' ? true : null,
+    const Duration(seconds: 10),
+  );
+  final back = await _until(() => state() == 'connected' ? true : null, wait);
+  final session = back == null
+      ? null
+      : await _until(() {
+          for (final n in ref.read(chatControllerProvider).networks.values) {
+            if (n.config.bouncerNetwork == bouncerNetworkId &&
+                n.status == IrcConnectionStatus.connected) {
+              return n;
+            }
+          }
+          return null;
+        }, const Duration(seconds: 20));
+  if (session == null) return AlwaysOnLogin.notConnected;
+  final identify = services.identifyAs(account, password, nick: nick);
+  session.client
+    ..sendRaw('PRIVMSG ${identify.target} :${identify.text}')
+    ..sendRaw('PRIVMSG ${services.nickServ} :CERT ADD');
+  return AlwaysOnLogin.done;
+}
+
+/// Polls [find] until it returns something, or [wait] runs out.
+Future<T?> _until<T>(T? Function() find, Duration wait) async {
+  final end = DateTime.now().add(wait);
+  while (true) {
+    final found = find();
+    if (found != null) return found;
+    if (!DateTime.now().isBefore(end)) return null;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
 }
 
 Future<NetworkSession?> _connected(WidgetRef ref, Duration wait) async {

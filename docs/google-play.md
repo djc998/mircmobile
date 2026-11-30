@@ -176,12 +176,14 @@ Matches the privacy policy and the iOS privacy manifest.
 | Personal info → User IDs (IRCage account name) | Yes | No | Yes | App functionality, account management |
 | Messages → Other in-app messages (IRCage keeps them; push carries them through Firebase) | Yes | No | Yes | App functionality |
 | Device or other IDs (push token) | Yes | No | Yes | App functionality |
+| Messages → Other in-app messages (Always on networks, kept up to 90 days) | Yes | No | Yes | App functionality |
+| App activity → Other user-generated content (Always on logins: a certificate, or on some networks the nickname's password) | Yes | No | Yes | App functionality |
 
 Firebase Cloud Messaging only delivers IRCage's notifications for us (a
 service provider), so it isn't "shared".
 
-Not collected: location, contacts, messages on other networks (they go
-to those networks, not to us), app info and performance, financial info,
+Not collected: location, contacts, messages on networks you connect to
+directly (they go to those networks, not to us), app info and performance, financial info,
 health, web browsing, audio. Calls are
 peer-to-peer (or through an encrypted relay) and aren't stored.
 
