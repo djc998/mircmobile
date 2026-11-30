@@ -4,9 +4,11 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irc_client/core/irc/cap_negotiator.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/connection/data/custom_networks.dart';
+import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/connection/presentation/custom_network_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,6 +52,10 @@ Future<void> editAddedNetwork(
     case CustomNetworkAction.connect:
       final n = result.network;
       final password = await networks.password(n.host);
+      final login = await ref
+          .read(savedConnectionRepositoryProvider)
+          .credentialsFor(n.host);
+      if (!context.mounted) return;
       final old = session.config;
       final sameHost = n.host.toLowerCase() == old.host.toLowerCase();
       final config = IrcConnectionConfig(
@@ -60,7 +66,9 @@ Future<void> editAddedNetwork(
         username: old.username,
         realname: old.realname,
         serverPassword: password == null || password.isEmpty ? null : password,
-        sasl: old.sasl,
+        sasl: login == null
+            ? null
+            : SaslCredentials(account: login.account, password: login.password),
         autoJoin: old.autoJoin,
         autoReconnect: old.autoReconnect,
         // A certificate trusted for the old server isn't for a new one.

@@ -74,12 +74,15 @@ enum BouncerOpen { opened, notSignedIn }
 
 /// Connects to the bouncer with the saved IRCage account (or leaves it as
 /// it is when it's already open).
-Future<BouncerOpen> openIrcageBouncer(WidgetRef ref) async {
-  final creds = await ref.read(ircageAccountRepositoryProvider).load();
+///
+/// This and the ones below wait, so they take the app's container: a screen
+/// can close meanwhile.
+Future<BouncerOpen> openIrcageBouncer(ProviderContainer container) async {
+  final creds = await container.read(ircageAccountRepositoryProvider).load();
   if (creds == null) return BouncerOpen.notSignedIn;
   await connectBouncer(
-    ref.read(chatControllerProvider),
-    ref.read(chatControllerProvider.notifier),
+    container.read(chatControllerProvider),
+    container.read(chatControllerProvider.notifier),
     creds,
   );
   return BouncerOpen.opened;
@@ -120,16 +123,16 @@ enum AddResult { sent, notSignedIn, notReachable }
 /// shows up through the bouncer's network list (and opens as its own
 /// entry); BouncerServ's reply lands in its chat.
 Future<AddResult> addOutsideNetwork(
-  WidgetRef ref,
+  ProviderContainer container,
   OutsideNetwork network, {
   required String nick,
   Duration wait = const Duration(seconds: 20),
 }) async {
-  if (await openIrcageBouncer(ref) == BouncerOpen.notSignedIn) {
+  if (await openIrcageBouncer(container) == BouncerOpen.notSignedIn) {
     return AddResult.notSignedIn;
   }
-  await ref.read(keyValueStoreProvider).setString(_usedKey, '1');
-  final session = await _connected(ref, wait);
+  await container.read(keyValueStoreProvider).setString(_usedKey, '1');
+  final session = await _connected(container, wait);
   if (session == null) return AddResult.notReachable;
   session.client.sendRaw(
     'PRIVMSG BouncerServ :${createCommand(network, nick: nick)}',
@@ -138,8 +141,13 @@ Future<AddResult> addOutsideNetwork(
 }
 
 /// Stops the bouncer keeping you on [network] (soju leaves it).
-Future<bool> removeOutsideNetwork(WidgetRef ref, BouncerNetwork network) async {
-  final session = ref.read(chatControllerProvider).networks[ircageBouncerId];
+Future<bool> removeOutsideNetwork(
+  ProviderContainer container,
+  BouncerNetwork network,
+) async {
+  final session = container
+      .read(chatControllerProvider)
+      .networks[ircageBouncerId];
   if (session == null || session.status != IrcConnectionStatus.connected) {
     return false;
   }
@@ -218,17 +226,17 @@ enum AlwaysOnLogin {
 /// certificate (soju doesn't keep messages to NickServ); the password isn't
 /// kept anywhere.
 Future<AlwaysOnLogin> logInAlwaysOn(
-  WidgetRef ref,
+  ProviderContainer container,
   OutsideNetwork network, {
   required String account,
   required String password,
   required String nick,
   Duration wait = const Duration(seconds: 60),
 }) async {
-  final bouncer = await _connected(ref, const Duration(seconds: 20));
+  final bouncer = await _connected(container, const Duration(seconds: 20));
   if (bouncer == null) return AlwaysOnLogin.notReachable;
   final on = await _until(
-    () => findOnBouncer(ref.read(chatControllerProvider), network),
+    () => findOnBouncer(container.read(chatControllerProvider), network),
     wait,
   );
   if (on == null) return AlwaysOnLogin.notConnected;
@@ -243,7 +251,7 @@ Future<AlwaysOnLogin> logInAlwaysOn(
   }
   if (network.login != OutsideLogin.certificate) return AlwaysOnLogin.done;
   return await linkCertificate(
-    ref,
+    container,
     on.id,
     account: account,
     password: password,
@@ -257,7 +265,7 @@ Future<AlwaysOnLogin> logInAlwaysOn(
 /// NickServ to add the certificate in use (`CERT ADD`), so the bouncer
 /// logs in with it from then on.
 Future<AlwaysOnLogin> linkCertificate(
-  WidgetRef ref,
+  ProviderContainer container,
   String bouncerNetworkId, {
   required String account,
   required String password,
@@ -266,7 +274,7 @@ Future<AlwaysOnLogin> linkCertificate(
   Duration wait = const Duration(seconds: 60),
 }) async {
   String? state() => bouncerNetworksOf(
-    ref.read(chatControllerProvider),
+    container.read(chatControllerProvider),
   )[bouncerNetworkId]?.state;
   // The reconnect: away from connected (briefly), then back.
   await _until(
@@ -277,7 +285,8 @@ Future<AlwaysOnLogin> linkCertificate(
   final session = back == null
       ? null
       : await _until(() {
-          for (final n in ref.read(chatControllerProvider).networks.values) {
+          for (final n
+              in container.read(chatControllerProvider).networks.values) {
             if (n.config.bouncerNetwork == bouncerNetworkId &&
                 n.status == IrcConnectionStatus.connected) {
               return n;
@@ -295,24 +304,21 @@ Future<AlwaysOnLogin> linkCertificate(
 
 /// Polls [find] until it returns something, or [wait] runs out.
 Future<T?> _until<T>(T? Function() find, Duration wait) async {
-  final end = DateTime.now().add(wait);
-  while (true) {
+  const step = Duration(milliseconds: 200);
+  for (var waited = Duration.zero; ; waited += step) {
     final found = find();
-    if (found != null) return found;
-    if (!DateTime.now().isBefore(end)) return null;
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    if (found != null || waited >= wait) return found;
+    await Future<void>.delayed(step);
   }
 }
 
-Future<NetworkSession?> _connected(WidgetRef ref, Duration wait) async {
-  final end = DateTime.now().add(wait);
-  while (DateTime.now().isBefore(end)) {
-    final s = ref.read(chatControllerProvider).networks[ircageBouncerId];
-    if (s != null && s.status == IrcConnectionStatus.connected) return s;
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-  }
-  return null;
-}
+Future<NetworkSession?> _connected(
+  ProviderContainer container,
+  Duration wait,
+) => _until(() {
+  final s = container.read(chatControllerProvider).networks[ircageBouncerId];
+  return s != null && s.status == IrcConnectionStatus.connected ? s : null;
+}, wait);
 
 /// A network's state on the bouncer in plain words, with what to do when
 /// it isn't connected.

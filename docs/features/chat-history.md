@@ -13,9 +13,9 @@ messages from them: see [chathistory.md](chathistory.md).
   the app, the saved messages appear again, with a **Saved messages above**
   marker where new messages start.
 - **Open conversations come back.** The app remembers which rooms and
-  private chats were open on each network. **Continue** rejoins those rooms
+  private chats were open on each network. The next launch rejoins those rooms
   (after your favorites) and reopens those private chats. Closing a network
-  (**Close X** on its ⋮ in You) forgets its open conversations, but keeps
+  (**Remove X** on its ⋮ in You) forgets its open conversations, but keeps
   their saved messages.
 - **What is saved:** messages, actions (`/me`), notices and your own
   messages, up to the last 1,000 per conversation shown and about 2,000 kept

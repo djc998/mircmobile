@@ -117,9 +117,12 @@ Future<void> signOutIrcage(WidgetRef ref) async {
 
 /// Saves [c] and connects to IRCage (or switches to it, when it's open).
 /// IRCage is added to the networks "Continue" reopens next time.
-Future<void> openIrcage(WidgetRef ref, IrcageCredentials c) async {
-  await ref.read(ircageAccountRepositoryProvider).save(c);
-  final saved = ref.read(savedConnectionRepositoryProvider);
+Future<void> openIrcage(
+  ProviderContainer container,
+  IrcageCredentials c,
+) async {
+  await container.read(ircageAccountRepositoryProvider).save(c);
+  final saved = container.read(savedConnectionRepositoryProvider);
   final last = saved.load();
   final open = [
     ...?last?.openNetworks,
@@ -139,19 +142,21 @@ Future<void> openIrcage(WidgetRef ref, IrcageCredentials c) async {
     ),
   );
 
-  final controller = ref.read(chatControllerProvider.notifier);
+  final controller = container.read(chatControllerProvider.notifier);
   final id = ircageNetwork.host.toLowerCase();
-  final existing = ref.read(chatControllerProvider).networks[id];
+  final existing = container.read(chatControllerProvider).networks[id];
   if (existing != null && existing.status != IrcConnectionStatus.disconnected) {
     controller.selectBuffer(ChatState.bufferKey(id, statusBuffer));
     return;
   }
   final favorites = (last?.rejoinFavorites ?? true)
-      ? ref.read(roomPrefsProvider).favoritesFor(ircageNetwork.host)
+      ? container.read(roomPrefsProvider).favoritesFor(ircageNetwork.host)
       : const <String>[];
   unawaited(controller.connect(ircageConfig(c, favorites: favorites)));
   // The bouncer comes back with IRCage once it's been used here.
-  if (bouncerUsed(ref.read(keyValueStoreProvider))) {
-    unawaited(connectBouncer(ref.read(chatControllerProvider), controller, c));
+  if (bouncerUsed(container.read(keyValueStoreProvider))) {
+    unawaited(
+      connectBouncer(container.read(chatControllerProvider), controller, c),
+    );
   }
 }

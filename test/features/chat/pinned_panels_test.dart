@@ -198,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Create a room'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byTooltip('Options for Libera.Chat'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Disconnect from'));
     await tester.pumpAndSettle();

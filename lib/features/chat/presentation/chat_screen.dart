@@ -29,6 +29,7 @@ import 'package:irc_client/features/chat/application/panel_prefs.dart';
 import 'package:irc_client/features/chat/presentation/change_nick_dialog.dart';
 import 'package:irc_client/features/chat/presentation/edit_network.dart';
 import 'package:irc_client/features/chat/presentation/find_in_chat.dart';
+import 'package:irc_client/features/connection/presentation/your_networks.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
 import 'package:irc_client/features/links/presentation/link_preview.dart';
 import 'package:irc_client/features/pictures/domain/file_link.dart';
@@ -643,9 +644,6 @@ class NetworkActions {
     required this.join,
     required this.createRoom,
     required this.appearance,
-    required this.closeNetwork,
-    this.canEdit,
-    this.editNetwork,
   });
 
   final void Function() browse;
@@ -653,36 +651,23 @@ class NetworkActions {
   final Future<void> Function() join;
   final Future<void> Function() createRoom;
   final Future<void> Function() appearance;
-  final Future<void> Function(String networkId) closeNetwork;
-
-  /// Whether a network is one the user added, and so can be edited.
-  final bool Function(String networkId)? canEdit;
-
-  /// Opens the form to edit or remove a network the user added.
-  final Future<void> Function(String networkId)? editNetwork;
 }
 
 /// Conversations grouped by network. Favorite rooms that aren't open are
 /// listed under their network so they can be joined with one tap.
 /// Your networks and everything that isn't about one chat: Browse /
-/// Message / Join at the top; per network your nickname, a menu to
-/// reconnect, disconnect or close it, its server messages and favorite rooms
-/// not joined yet; then Create a room, Add a network and Appearance. Shown
-/// in the "You" tab and panel.
+/// Message / Join at the top; Your networks ([YourNetworksSection]: each
+/// with your nickname, one menu, its server messages and favorite rooms not
+/// joined yet); then Create a room, Add a network, Appearance and Settings.
+/// Shown in the "You" tab and panel.
 class NetworksPanel extends StatelessWidget {
   const NetworksPanel({
-    required this.state,
-    required this.prefs,
-    required this.controller,
     required this.onChangeNick,
     required this.actions,
     this.onOpenServer,
     super.key,
   });
 
-  final ChatState state;
-  final RoomPrefs prefs;
-  final ChatController controller;
   final Future<void> Function(String networkId) onChangeNick;
   final NetworkActions? actions;
 
@@ -761,103 +746,11 @@ class NetworksPanel extends StatelessWidget {
           ),
           const Divider(),
         ],
-        for (final net in state.networks.values) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.circle,
-                  size: 10,
-                  color: switch (net.status) {
-                    IrcConnectionStatus.connected => Colors.green,
-                    IrcConnectionStatus.disconnected =>
-                      theme.colorScheme.outline,
-                    _ => Colors.orange,
-                  },
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    net.label,
-                    style: theme.textTheme.labelLarge,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                // Your nickname here; tap to change it.
-                ActionChip(
-                  avatar: const Icon(Icons.edit, size: 16),
-                  label: Text(net.nick),
-                  tooltip: 'Change nickname on ${net.label}',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    _closeDrawer(context);
-                    unawaited(onChangeNick(net.id));
-                  },
-                ),
-                if (actions != null)
-                  PopupMenuButton<String>(
-                    tooltip: 'Options for ${net.label}',
-                    icon: const Icon(Icons.more_vert, size: 20),
-                    onSelected: (v) => run(switch (v) {
-                      'reconnect' => () => controller.reconnect(net.id),
-                      'disconnect' => () => controller.disconnect(net.id),
-                      'edit' => () => actions.editNetwork?.call(net.id),
-                      _ => () => actions.closeNetwork(net.id),
-                    }),
-                    itemBuilder: (_) => [
-                      if (net.status == IrcConnectionStatus.disconnected)
-                        PopupMenuItem(
-                          value: 'reconnect',
-                          child: Text('Reconnect to ${net.label}'),
-                        )
-                      else
-                        PopupMenuItem(
-                          value: 'disconnect',
-                          child: Text('Disconnect from ${net.label}'),
-                        ),
-                      if (actions.canEdit?.call(net.id) ?? false)
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit ${net.label}'),
-                        ),
-                      PopupMenuItem(
-                        value: 'close',
-                        child: Text('Close ${net.label}'),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          for (final b in state.buffersFor(net.id))
-            if (b.isStatus)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.dns_outlined),
-                title: const Text('Server messages'),
-                trailing: UnreadBadge(count: b.unread, mention: b.mentioned),
-                onTap: () {
-                  controller.selectBuffer(b.key);
-                  _closeDrawer(context);
-                  onOpenServer?.call();
-                },
-              ),
-          for (final room in prefs.favoritesFor(net.id))
-            if (!state.buffers.containsKey(ChatState.bufferKey(net.id, room)))
-              ListTile(
-                dense: true,
-                leading: Icon(Icons.star_border, color: theme.disabledColor),
-                title: Text(room, style: TextStyle(color: theme.hintColor)),
-                trailing: Text('Join', style: theme.textTheme.labelSmall),
-                enabled: net.isConnected,
-                onTap: () {
-                  controller.joinRoom(room, networkId: net.id);
-                  _closeDrawer(context);
-                },
-              ),
-          const Divider(),
-        ],
+        YourNetworksSection(
+          onChangeNick: onChangeNick,
+          onOpenChat: onOpenServer,
+        ),
+        const Divider(),
         if (actions != null)
           ListTile(
             dense: true,
@@ -871,7 +764,7 @@ class NetworksPanel extends StatelessWidget {
           title: const Text('Add a network'),
           onTap: () {
             _closeDrawer(context);
-            context.go('/');
+            unawaited(context.push('/add-network'));
           },
         ),
         if (actions != null)

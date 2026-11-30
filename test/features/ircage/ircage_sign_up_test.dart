@@ -120,7 +120,7 @@ void main() {
     expect(find.textContaining('Someone already has the name ann'), findsOne);
   });
 
-  testWidgets('sign in; next time it is one tap', (tester) async {
+  testWidgets('sign in; next time it reconnects', (tester) async {
     server.accounts['ann'] = (password: 'secret-123', verified: true);
     var c = await launch(tester);
     await tester.tap(find.text('Sign in'));
@@ -136,13 +136,24 @@ void main() {
     await settle(tester);
     expectConnectedAs(c, 'ann');
 
-    // Next launch: the welcome screen offers to continue as ann.
+    // Next launch: straight to the app, connected, no welcome.
     await tester.pumpWidget(const SizedBox());
     c = await launch(tester);
-    expect(find.text('Continue as ann'), findsOneWidget);
-    await tester.tap(find.text('Continue as ann'));
     await settle(tester);
+    expect(find.text('Welcome to IRCage'), findsNothing);
     expectConnectedAs(c, 'ann');
+
+    // Closed on purpose: it stays closed next time.
+    await tester.runAsync(
+      () => c
+          .read(chatControllerProvider.notifier)
+          .removeNetwork('irc.ircage.com'),
+    );
+    await tester.pumpWidget(const SizedBox());
+    c = await launch(tester);
+    await settle(tester);
+    expect(find.text('Welcome to IRCage'), findsNothing);
+    expect(c.read(chatControllerProvider).networks, isEmpty);
   });
 
   testWidgets('an unconfirmed account goes to the code step', (tester) async {
@@ -240,6 +251,8 @@ void main() {
 
     expect(find.text('Signed out of IRCage.'), findsOneWidget);
     expect(find.text('IRCAGE ACCOUNT'), findsNothing);
+    // Nothing left on this device: the welcome again.
+    expect(find.text('Welcome to IRCage'), findsOneWidget);
     expect(c.read(chatControllerProvider).networks, isEmpty);
     expect(c.read(ircageAccountRepositoryProvider).accountName, isNull);
     expect(await secrets.read('sasl:irc.ircage.com:ann'), isNull);

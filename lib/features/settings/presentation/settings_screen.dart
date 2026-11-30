@@ -14,6 +14,7 @@ import 'package:irc_client/core/ui/adaptive.dart';
 import 'package:irc_client/features/calls/application/call_controller.dart';
 import 'package:irc_client/features/calls/presentation/call_widgets.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/connection/application/network_hub.dart';
 import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
@@ -66,9 +67,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!ok) return;
     await signOutIrcage(ref);
     if (!mounted) return;
-    setState(() {});
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Signed out of IRCage.')));
+    if (ref.read(chatControllerProvider).networks.isEmpty &&
+        !hasNetworksSetUp(ref)) {
+      context.go('/');
+      return;
+    }
+    setState(() {});
   }
 
   /// [minutes] after midnight, as this device writes times (22:00, or
@@ -527,13 +533,6 @@ class _YouGroupState extends ConsumerState<_YouGroup> {
             await repo.saveIdentity(rejoinFavorites: v);
             if (mounted) setState(() {});
           },
-        ),
-        ListTile(
-          leading: const Icon(Icons.hub_outlined),
-          title: const Text('Your networks'),
-          subtitle: const Text('Add networks, and their logins'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.go('/'),
         ),
       ],
     );

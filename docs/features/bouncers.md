@@ -22,7 +22,7 @@ opens as its own entry (Libera.Chat, OFTC…), already connected and with its
 rooms, because soju keeps them joined. Networks added on the bouncer later
 (for example `/msg BouncerServ network create …`) open on their own too.
 
-**Continue** remembers the bouncer, not each network: reconnecting it
+The next launch remembers the bouncer, not each network: reconnecting it
 brings its networks back.
 
 Missed messages and older history come through IRCv3 chathistory, which

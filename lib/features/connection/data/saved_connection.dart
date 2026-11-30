@@ -132,15 +132,20 @@ class SavedConnectionRepository {
     final saved = load();
     if (saved == null) return;
     final key = host.toLowerCase();
+    final left = [
+      for (final h in saved.openNetworks)
+        if (h.toLowerCase() != key) h,
+    ];
     await _store.setString(
       _key,
       jsonEncode(
         saved
             .copyWith(
-              networkHosts: [
-                for (final h in saved.openNetworks)
-                  if (h.toLowerCase() != key) h,
-              ],
+              // Without this, the last one closed would count as open.
+              networkHost: saved.networkHost.toLowerCase() == key
+                  ? left.firstOrNull ?? ''
+                  : null,
+              networkHosts: left,
             )
             .toJson(),
       ),

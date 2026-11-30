@@ -317,7 +317,7 @@ class _IrcageAccountScreenState extends ConsumerState<IrcageAccountScreen> {
 
   Future<void> _finish() async {
     TextInput.finishAutofillContext();
-    await openIrcage(ref, _credentials);
+    await openIrcage(ProviderScope.containerOf(context), _credentials);
     if (mounted) context.go('/chat');
   }
 
