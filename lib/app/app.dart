@@ -8,7 +8,6 @@ import 'package:irc_client/features/chat/presentation/chat_shell.dart';
 import 'package:irc_client/features/connection/presentation/network_picker_screen.dart';
 import 'package:irc_client/features/discovery/presentation/room_browser_screen.dart';
 import 'package:irc_client/features/ircage/presentation/ircage_account_screen.dart';
-import 'package:irc_client/features/ircage/presentation/stay_online_screen.dart';
 import 'package:irc_client/features/safety/application/safety_controller.dart';
 import 'package:irc_client/features/safety/presentation/terms_screen.dart';
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
@@ -47,10 +46,8 @@ final routerProvider = Provider<GoRouter>(
           signIn: state.uri.queryParameters['mode'] == 'signin',
         ),
       ),
-      GoRoute(
-        path: '/stay-online',
-        builder: (context, state) => const StayOnlineScreen(),
-      ),
+      // Stay online is part of Networks now (Always on).
+      GoRoute(path: '/stay-online', redirect: (context, state) => '/'),
       GoRoute(
         path: '/appearance',
         builder: (context, state) => const AppearanceScreen(),

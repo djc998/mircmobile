@@ -143,12 +143,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       ListTile(
                         leading: const Icon(Icons.cloud_done_outlined),
-                        title: const Text('Stay online on other networks'),
+                        title: const Text('Your networks'),
                         subtitle: const Text(
-                          'DALnet, EFnet and more, even with the app closed',
+                          'Add networks, and keep them always on, even with '
+                          'the app closed',
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push('/stay-online'),
+                        onTap: () => context.go('/'),
                       ),
                       ListTile(
                         leading: const Icon(Icons.logout),

@@ -9,6 +9,8 @@ import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/connection/data/custom_networks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
+
 class _Transport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
   final List<String> written = [];
@@ -136,9 +138,9 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-    await tester.ensureVisible(find.text('Add your own network'));
-    await tester.tap(find.text('Add your own network'));
+    await enterNick(tester, 'me');
+    await tester.ensureVisible(find.text('Add by server address'));
+    await tester.tap(find.text('Add by server address'));
     await tester.pumpAndSettle();
 
     // Nothing typed: the address is asked for.
@@ -188,13 +190,21 @@ void main() {
         child: const IrcApp(),
       ),
     );
+    expect(find.text('Your networks'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('irc.example.net · port 6697'), findsOneWidget);
+    expect(find.text('While the app is open'), findsOneWidget);
+    expect(find.text('Direct'), findsOneWidget);
     expect(find.text('Connected'), findsNothing);
 
-    await tester.ensureVisible(find.byTooltip('Edit Home'));
-    await tester.tap(find.byTooltip('Edit Home'));
-    await tester.pumpAndSettle();
+    Future<void> menu(String name, String item) async {
+      await tester.ensureVisible(find.byTooltip('Options for $name'));
+      await tester.tap(find.byTooltip('Options for $name'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    await menu('Home', 'Edit Home');
     expect(find.text('Edit network'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Home'), 'Work');
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Save'));
@@ -202,12 +212,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Work'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Edit Work'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Remove'));
-    await tester.tap(find.text('Remove'));
+    // Remove asks first.
+    await menu('Work', 'Remove Work');
+    expect(find.text('Remove Work?'), findsOneWidget);
+    await tester.tap(find.text('Remove').last);
     await tester.pumpAndSettle();
     expect(find.text('Work'), findsNothing);
+    expect(find.text('Your networks'), findsNothing);
     expect(store.getString('customNetworks'), '[]');
   });
 
@@ -242,7 +253,7 @@ void main() {
       ),
     );
     transports.add(_Transport());
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Home'));
@@ -292,13 +303,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(store.getString('customNetworks'), '[]');
-    expect(find.text('Add your own network'), findsOneWidget);
+    expect(find.text('Add by server address'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a built-in network is not offered for editing', (tester) async {
+  testWidgets('a network added from the list can be edited from chat', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -314,11 +327,10 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Libera.Chat').first);
-    await tester.tap(find.text('Libera.Chat').first);
+    await addNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming.add(':irc.libera.chat 001 me :Welcome');
     await tester.pumpAndSettle();
@@ -326,27 +338,9 @@ void main() {
     await tester.tap(find.byTooltip('Options for irc.libera.chat'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Close '), findsOneWidget);
-    expect(find.textContaining('Edit '), findsNothing);
+    expect(find.textContaining('Edit '), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
-  });
-
-  testWidgets('a built-in network cannot be added twice', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: IrcApp()));
-    await tester.ensureVisible(find.text('Add your own network'));
-    await tester.tap(find.text('Add your own network'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Server address'),
-      'IRC.libera.chat',
-    );
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Connect'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('That network is already in the list above'),
-      findsOneWidget,
-    );
   });
 }

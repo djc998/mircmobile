@@ -61,6 +61,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   needs `install.sh` run again.
 
 ### Changed
+- **One Networks screen** (iOS, Android, macOS) replaces the network
+  picker and the Stay online page. IRCage is at the top, then **Your
+  networks**, each marked **Always on** (IRCage's bouncer keeps you on it
+  while the app is closed) or **Direct** (only while the app is open), then
+  a searchable list of about 80 networks, largest first, with how many
+  people are on each. **Add** asks for a nickname and Always on or Direct;
+  a network moves between the two from its menu. Networks with mostly
+  adult rooms are hidden while **Hide adult rooms** is on. **Add by server
+  address** is still there for anything else. Two panes on the Mac and
+  iPad. The nickname for Direct networks moved into Advanced options.
 - **Hide adult rooms** now catches room names that run words together,
   like `#roleplaysex` or `#hornychat`. Place names (Essex, Sussex) and
   rooms for sexual orientations (`#bisexual`) still show.

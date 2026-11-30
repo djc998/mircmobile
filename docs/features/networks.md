@@ -1,11 +1,91 @@
-# Networks: the list to add from
+# Networks
 
-IRCage lists about 80 IRC networks to add, largest first, so people pick
-one instead of typing a server. Any of them can be added **Always on** (the
+Available on iOS, Android and macOS (shared Flutter code).
+
+One screen for every network: IRCage at the top, then **Your networks**,
+then a list of about 80 networks to add, largest first, so people pick one
+instead of typing a server. Any of them can be added **Always on** (the
 IRCage bouncer keeps you on it while the app is closed) or **Direct** (the
 app connects only while it's open). Typing a server in stays possible.
 
-## Where the list lives
+## What the user sees
+
+The first screen (route `/`), and **Networks** from You or Settings →
+IRCage account → Your networks:
+
+- **Welcome to IRCage** on first launch, then the **IRCage** card: create
+  an account, sign in, or continue as the saved account.
+- **Continue on …** for returning users: reconnects what was open.
+- **Your networks** (once there are any). Each row has a badge, **Always
+  on** or **Direct**, how it's doing in plain words ("Connected. Stays
+  online when the app is closed.", "While the app is open", "The network's
+  certificate changed…"), and a menu:
+  - Direct: **Edit** (the server form), **Stay online with IRCage** (moves
+    it to the bouncer, when the network allows it), **Remove** (asks
+    first, disconnects).
+  - Always on: **Only while the app is open** (moves it off the bouncer
+    and connects directly; asks first), **Remove** (asks first, tells the
+    bouncer).
+  - Tapping a row connects it, or opens its chat.
+- **Add a network**: a search field ("Search 77 networks") and the list:
+  name, people ("31k people"), what it's about, **Not encrypted** for
+  networks without TLS, and **Add** (or **Added**). With **Hide adult
+  rooms** on (Settings → Safety, on by default), networks with mostly adult
+  rooms are left out, with a line saying how many are hidden.
+- **Add by server address** opens the form for any other server or
+  bouncer ([custom-networks.md](custom-networks.md)).
+- **Advanced options**: nickname for Direct networks, rooms to join, account
+  login, username, real name, chat history and calls.
+
+**Add** opens a sheet (a dialog on a wide window): **Add EFnet**, its
+people and whether it's encrypted, a **Nickname**, and two choices:
+
+- **Stay online with IRCage**: picked when you're signed in to IRCage and
+  the network allows it. Says "1 of 3 used"; without an account it says
+  it needs one, and Add then opens sign-in. Not available for networks
+  whose servers each have their own certificate, or once 3 are Always on.
+- **Only while the app is open**: connects straight from the device.
+
+A network without encryption says so in the sheet before you add it.
+Direct uses the app's own server for networks it already knew (Libera.Chat,
+OFTC, EFnet, Undernet, DALnet, Rizon), so favorites and services keep
+working; Always on uses the bouncer's.
+
+**On a wide window** (900 points or more, the Mac and iPad) the screen has
+two panes: IRCage, Your networks and Advanced options on the left, the list
+on the right as a grid of cards.
+
+When the list can't be fetched (offline), the six built-in networks show
+instead, Direct only.
+
+## Code
+
+- `lib/features/connection/presentation/network_picker_screen.dart`:
+  `NetworkPickerScreen` (route `/`; `/stay-online` redirects here),
+  `_YourNetworkRow`, `_ListedNetworkRow`, `_IrcageCard`, `_advanced()`.
+- `lib/features/connection/presentation/add_network_sheet.dart`:
+  `showAddNetworkSheet`, `alwaysOnUnavailable`, `maxAlwaysOn`,
+  `wideLayoutWidth`.
+- `lib/features/ircage/data/outside_networks.dart`: `OutsideNetwork`
+  (`alwaysOn`, `adult`, `users`, `direct`), `describeUsers`,
+  `outsideNetworksProvider` (falls back to the built-in networks).
+- `lib/features/ircage/application/ircage_bouncer.dart`: the bouncer side
+  ([stay-online.md](stay-online.md)).
+- Direct networks are saved as your own networks (`customNetworksProvider`);
+  built-in networks that were open before this screen are kept there too.
+
+## Tests
+
+- `test/features/connection/networks_screen_test.dart`: the list (counts,
+  adult, always-on, the BouncerServ command), the screen end to end (signs
+  in to the bouncer, hides adult networks, search, adds EFnet Always on
+  with its pinned certificate, shows it in Your networks, warns before
+  Undernet, GIMPnet is Direct only, removes), and adding DALnet Direct
+  without an account.
+- `test/support/networks_screen.dart`: `enterNick` and `addNetwork`, used by
+  the tests that connect.
+
+## Where the list lives (server)
 
 - `server/soju/networks.json`, one entry per network: `id`, `name`,
   `description`, `host`, `port`, `tls`, `ipv6`, and optionally `certfp`,
