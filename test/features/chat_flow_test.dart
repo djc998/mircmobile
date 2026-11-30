@@ -256,7 +256,7 @@ void main() {
 
     // First launch: log in with an account and join two rooms.
     await launch();
-    expect(find.textContaining('Continue on'), findsNothing);
+    expect(find.text('Welcome to IRCage'), findsOneWidget);
     await enterNick(tester, 'me');
     await addNetwork(tester, 'Libera.Chat', account: 'meacct', password: 'pw1');
     await tester.pumpAndSettle();
@@ -281,14 +281,12 @@ void main() {
     expect(secrets.values.values, contains('pw1'));
     expect(store.values.values.join(), isNot(contains('pw1')));
 
-    // Second launch: settings are prefilled and Continue rejoins favorites.
+    // Second launch: straight to the app; it reconnects, logs in and rejoins
+    // favorites.
     transport = FakeTransport();
     await launch();
-    expect(find.text('Continue on Libera.Chat'), findsOneWidget);
-    expect(find.textContaining('as me · rejoins #second'), findsOneWidget);
-
-    await tester.tap(find.text('Continue on Libera.Chat'));
-    await tester.pumpAndSettle();
+    expect(find.text('Welcome to IRCage'), findsNothing);
+    expect(transport.written, contains('NICK me'));
     transport.incoming
       ..add(':s CAP * LS :sasl')
       ..add(':s CAP * ACK :sasl')
@@ -565,12 +563,19 @@ void main() {
 
     // Add a second network from You; the first stays connected.
     await showTab(tester, 'You');
-    await tester.tap(find.text('Add a network'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add a network'), findsOneWidget);
     // Libera.Chat is in Your networks, connected, Direct.
+    expect(find.text('Your networks'), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
     expect(find.text('Direct'), findsOneWidget);
+    await tester.tap(find.text('Add a network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Added'), findsOneWidget);
+    // Back goes where you came from.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your networks'), findsOneWidget);
+    await tester.tap(find.text('Add a network'));
+    await tester.pumpAndSettle();
     await tapNetwork(tester, 'OFTC');
     await tester.pumpAndSettle();
     final oftc = transports['irc.oftc.net']!;
@@ -708,12 +713,10 @@ void main() {
     // Join/quit noise isn't saved.
     expect(history.conversations['irc.libera.chat/#room']!.length, 1);
 
-    // Next launch: Continue rejoins #room and reopens the chat with alice,
-    // both with their saved messages.
+    // Next launch: it reconnects, rejoins #room and reopens the chat with
+    // alice, both with their saved messages.
     transport = FakeTransport();
     await launch();
-    await tester.tap(find.text('Continue on Libera.Chat'));
-    await tester.pumpAndSettle();
     transport.incoming.add(':s 001 me :Welcome');
     await tester.pumpAndSettle();
     expect(transport.written, contains('JOIN #room'));

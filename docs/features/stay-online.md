@@ -9,10 +9,10 @@ only accounts on the testers list get in.
 
 ## Using it
 
-It's the **Always on** choice when adding a network on the Networks screen
+It's the **Always on** choice on **Add a network**
 ([networks.md](networks.md)): **Add**, then **Stay online with IRCage**.
 You need to be signed in to IRCage. A Direct network can move to Always on
-from its menu in Your networks, and back.
+from its menu in Your networks (You), and back.
 
 1. The app signs in to the bouncer (`bouncer.ircage.com:6698`) with the
    IRCage account, over SASL: nothing to type.
@@ -76,7 +76,8 @@ It should say `EXTERNAL` for Libera.Chat.
   `openIrcageBouncer`, `addOutsideNetwork`, `removeOutsideNetwork`,
   `createCommand`, `findOnBouncer`, `describeOutsideState`; reopened by
   `openIrcage` and closed by `signOutIrcage` (`ircage_account.dart`).
-- The screen is the Networks screen ([networks.md](networks.md)).
+- The screens are Add a network and Your networks in You
+  ([networks.md](networks.md)).
 
 ## Tests
 

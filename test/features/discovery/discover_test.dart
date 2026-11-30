@@ -69,9 +69,7 @@ void sendRooms(FakeTransport transport) => transport.incoming
   ..add(':s 323 me :End');
 
 void main() {
-  testWidgets('welcome: IRCage, the list to add from, Settings', (
-    tester,
-  ) async {
+  testWidgets('welcome: IRCage, Add a network, Settings', (tester) async {
     await launch(tester, const Size(390, 1400));
     expect(find.text('Welcome to IRCage'), findsOneWidget);
     expect(
@@ -79,8 +77,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Chat on IRCage'), findsOneWidget);
-    expect(find.text('Add a network'), findsOneWidget);
+    // Adding a network is its own page, with a way back.
+    await tester.tap(find.text('Add a network'));
+    await tester.pumpAndSettle();
     expect(find.text('Add by server address'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to IRCage'), findsOneWidget);
     // Nothing added yet, and no Advanced options: who you are is in
     // Settings → You.
     expect(find.text('Your networks'), findsNothing);

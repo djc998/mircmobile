@@ -69,6 +69,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   needs `install.sh` run again.
 
 ### Changed
+- **One home for your networks: the You tab** (iOS, Android, macOS). It
+  lists IRCage and your Always on and Direct networks, with one menu for
+  everything (connect, edit, log in, Always on or Direct, remove; Close and
+  Remove are one). The start screen is now a welcome for the first launch
+  only: later launches reconnect what was open and go straight to the app,
+  and what you closed stays closed. **Add a network** is its own page, with
+  a back button.
 - **No more Advanced options** on the Networks screen. **Settings** is the
   gear at top right (next to Appearance), and has a new **You** group:
   nickname, username, real name and Rejoin my favorite rooms. Chat history
@@ -95,6 +102,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the last word of the sign-up command).
 
 ### Fixed
+- Closing your last network no longer brings it back at the next launch.
+- **Stay online with IRCage** no longer loses a Direct network when the
+  bouncer can't be reached, and leaving the page no longer stops adding an
+  Always on network or its login.
+- **Save and connect** uses the account login you just changed.
 - Logging in to a registered nickname on networks without SASL (DALnet):
   the app now sends NickServ `IDENTIFY` once connected, instead of nothing.
 

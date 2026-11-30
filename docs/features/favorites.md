@@ -23,14 +23,12 @@ Status: done (unreleased). Platforms: iOS, Android, macOS.
   search box is empty; tap one to join.
 
 ## Saved settings
-- The nickname, last network, account name and the two switches are saved
-  when you connect.
-- Next launch, a **Continue on <network>** card at the top of the start
-  screen reconnects in one tap and says which favorites it will rejoin.
-- Account passwords are saved only if **Remember password** is on, and only
-  in secure storage: the Keychain on iPhone/iPad/Mac and encrypted storage on
-  Android. Turning the switch off deletes the saved password on the next
-  connect.
+- The nickname and **Rejoin my favorite rooms** are in Settings → You; each
+  network keeps its own account login ([networks.md](networks.md)).
+- The next launch reconnects the networks that were open and rejoins their
+  favorites.
+- Account passwords are only in secure storage: the Keychain on
+  iPhone/iPad/Mac and encrypted storage on Android.
 
 ## Code
 - `lib/core/storage/app_storage.dart`: `KeyValueStore`, `SecretStore`,

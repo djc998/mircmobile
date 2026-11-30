@@ -13,6 +13,8 @@ import 'package:irc_client/features/ircage/application/ircage_bouncer.dart';
 import 'package:irc_client/features/ircage/data/outside_networks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
+
 class _Transport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
   final List<String> written = [];
@@ -230,6 +232,12 @@ void main() {
       ..add(':bnc 903 djc998 :SASL authentication successful')
       ..add(':bnc 001 djc998 :Welcome to soju');
     await tester.pumpAndSettle();
+    unawaited(
+      ProviderScope.containerOf(tester.element(find.byType(IrcApp)))
+          .read(routerProvider)
+          .push('/add-network'),
+    );
+    await tester.pumpAndSettle();
 
     final add = find.descendant(
       of: find.ancestor(
@@ -261,6 +269,9 @@ void main() {
       ),
     );
 
+    // Leaving the page doesn't stop the login.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump(const Duration(milliseconds: 500));
     // The bouncer lists it; the app opens its own connection to it.
     bouncer.incoming.add(
       'BOUNCER NETWORK 9 name=Libera.Chat;host=irc.libera.chat;state=connected',
@@ -425,8 +436,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The bouncer was used here, so the screen signs in to it with the
-    // IRCage account.
+    // The bouncer was used here, so the app signs in to it with the IRCage
+    // account.
     expect(transports.single.$1, 'bouncer.ircage.com');
     expect(transports.single.$2, 6698);
     final bouncer = transports.single.$3;
@@ -439,6 +450,13 @@ void main() {
     bouncer.incoming
       ..add(':bnc 903 djc998 :SASL authentication successful')
       ..add(':bnc 001 djc998 :Welcome to soju');
+    await tester.pumpAndSettle();
+
+    unawaited(
+      ProviderScope.containerOf(tester.element(find.byType(IrcApp)))
+          .read(routerProvider)
+          .push('/add-network'),
+    );
     await tester.pumpAndSettle();
 
     // The list, largest first, with what each is about; adult networks
@@ -496,12 +514,6 @@ void main() {
       'BOUNCER NETWORK 7 name=EFnet;host=irc.underworld.no;state=connected',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Your networks'), findsOneWidget);
-    expect(find.text('Always on'), findsOneWidget);
-    expect(
-      find.text('Connected. Stays online when the app is closed.'),
-      findsOneWidget,
-    );
     expect(find.text('Added'), findsOneWidget);
 
     // Undernet warns that it isn't encrypted.
@@ -516,9 +528,25 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // Remove asks, then tells the bouncer.
+    // In You: IRCage and EFnet, both Always on; the bouncer itself isn't a
+    // network.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await showYou(tester);
+    expect(find.text('Your networks'), findsOneWidget);
+    expect(find.text('IRCage'), findsOneWidget);
+    expect(find.text('Always on'), findsNWidgets(2));
+    expect(find.byTooltip('Options for bouncer.ircage.com'), findsNothing);
+    expect(
+      find.text('Connected. Stays online when the app is closed.'),
+      findsOneWidget,
+    );
+    // The menu offers what the list says EFnet can do: no login there.
     await tester.tap(find.byTooltip('Options for EFnet'));
     await tester.pumpAndSettle();
+    expect(find.text('Only while the app is open'), findsOneWidget);
+    expect(find.text('Log in to a registered nickname'), findsNothing);
+    // Remove asks, then tells the bouncer.
     await tester.tap(find.text('Remove EFnet'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove').last);
@@ -561,7 +589,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await openAddNetwork(tester);
     final add = find.descendant(
       of: find.ancestor(
         of: find.text('DALnet'),
@@ -609,7 +637,55 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('wide windows: two panes, the list as a grid', (tester) async {
+  testWidgets('a Direct network stays when Always on is out of reach', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemoryKeyValueStore({
+      'customNetworks':
+          '[{"host":"irc.libera.chat","name":"Libera.Chat","port":6697,'
+          '"useTls":true}]',
+      'savedConnection': '{"nick":"dj","networkHost":""}',
+    });
+    final secrets = MemorySecretStore();
+    await IrcageAccountRepository(
+      store,
+      secrets,
+    ).save(const IrcageCredentials(account: 'dj', password: 'pw'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(store),
+          secretStoreProvider.overrideWithValue(secrets),
+          outsideNetworksServiceProvider.overrideWithValue(_Networks()),
+          transportFactoryProvider.overrideWithValue(
+            (host, port, {required useTls, trustedFingerprints = const {}}) =>
+                _Transport(),
+          ),
+        ],
+        child: const IrcApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await showYou(tester);
+    await networkMenu(tester, 'Libera.Chat', 'Stay online with IRCage');
+    // The bouncer never logs in.
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    expect(
+      find.textContaining("Couldn't reach IRCage's Always on service"),
+      findsOneWidget,
+    );
+    expect(store.getString('customNetworks'), contains('irc.libera.chat'));
+    expect(find.text('Direct'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('wide windows: the list as a grid', (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -622,13 +698,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(VerticalDivider), findsOneWidget);
-    final ircage = tester.getTopLeft(find.text('Chat on IRCage'));
+    await openAddNetwork(tester);
     final libera = tester.getTopLeft(find.text('Libera.Chat'));
     final dalnet = tester.getTopLeft(find.text('DALnet'));
-    // The list is to the right of IRCage, in more than one column.
-    expect(libera.dx, greaterThan(ircage.dx + 300));
-    expect(libera.dy, lessThan(ircage.dy + 200));
+    // More than one column.
     expect(dalnet.dx, isNot(libera.dx));
     expect(tester.takeException(), isNull);
   });

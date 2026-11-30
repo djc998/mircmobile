@@ -18,6 +18,45 @@ Future<void> enterNick(WidgetTester tester, String nick) async {
       .saveIdentity(nick: nick);
 }
 
+/// Opens the list of networks, from the welcome screen's Add a network
+/// (unless it's open).
+Future<void> openAddNetwork(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  if (find.text('Add by server address').evaluate().isNotEmpty) return;
+  final open = find.widgetWithText(OutlinedButton, 'Add a network');
+  await tester.ensureVisible(open);
+  await tester.pumpAndSettle();
+  await tester.tap(open);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the You tab, where Your networks are.
+Future<void> showYou(WidgetTester tester) async {
+  final rail = find.descendant(
+    of: find.byType(NavigationRail),
+    matching: find.text('You'),
+  );
+  await tester.tap(
+    rail.evaluate().isNotEmpty
+        ? rail
+        : find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('You'),
+          ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Picks [item] in the menu of [name]'s row in Your networks.
+Future<void> networkMenu(WidgetTester tester, String name, String item) async {
+  await tester.ensureVisible(find.byTooltip('Options for $name'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Options for $name'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(item));
+  await tester.pumpAndSettle();
+}
+
 /// Adds [name] from the list, Direct (only while the app is open), which
 /// connects to it with the nickname set.
 /// With [account] and [password], it logs in to a registered nickname.
@@ -30,6 +69,7 @@ Future<void> addNetwork(
   // A focused field would scroll itself back into view.
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
+  await openAddNetwork(tester);
   final row = find.descendant(
     of: find.ancestor(of: find.text(name), matching: find.byType(InkWell)),
     matching: find.byType(OutlinedButton),

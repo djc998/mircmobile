@@ -3,14 +3,14 @@
 Available on iOS, Android and macOS. Phase 5 of the
 [IRCage UI redesign](../design/ui-redesign.md).
 
-Open **Settings** from **You**, the gear at top right of the Networks
-screen (before you connect too), or **IRCage → Settings…** (⌘,) on a Mac.
+Open **Settings** from **You**, the gear at top right of the welcome
+(before you connect too), or **IRCage → Settings…** (⌘,) on a Mac.
 Grouped lists, like the system settings:
 
 - **You:** your **Nickname**, **Username** and **Real name** on networks you
   connect to directly (each opens a small dialog; the nickname is checked),
-  **Rejoin my favorite rooms**, and **Your networks** (the Networks screen,
-  where each network keeps its own account login). IRCage and Always on
+  and **Rejoin my favorite rooms**. Each network keeps its own account login,
+  in its Edit form (Your networks in the You tab). IRCage and Always on
   networks use your IRCage account instead.
 - **Look:** Appearance (theme, accent, density, message font, text size;
   see [appearance.md](appearance.md)).
@@ -43,5 +43,5 @@ Grouped lists, like the system settings:
 `test/features/polish/polish_test.dart` (ignored people, muted chats);
 `test/features/notifications/notifications_test.dart` (Notifications);
 `test/accessibility/a11y_test.dart` (settings meets the guidelines);
-`test/features/discovery/discover_test.dart` (Settings from the Networks
-screen, setting the nickname).
+`test/features/discovery/discover_test.dart` (Settings from the
+welcome, setting the nickname).

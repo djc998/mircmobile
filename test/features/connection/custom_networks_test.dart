@@ -29,22 +29,6 @@ class _Transport implements IrcTransport {
 }
 
 /// Opens "You" on the rail (wide windows) or tab bar (phones).
-Future<void> _showYou(WidgetTester tester) async {
-  final rail = find.descendant(
-    of: find.byType(NavigationRail),
-    matching: find.text('You'),
-  );
-  await tester.tap(
-    rail.evaluate().isNotEmpty
-        ? rail
-        : find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('You'),
-          ),
-  );
-  await tester.pumpAndSettle();
-}
-
 void main() {
   group('parseServer', () {
     test('a plain address', () {
@@ -139,6 +123,7 @@ void main() {
     );
 
     await enterNick(tester, 'me');
+    await openAddNetwork(tester);
     await tester.ensureVisible(find.text('Add by server address'));
     await tester.tap(find.text('Add by server address'));
     await tester.pumpAndSettle();
@@ -192,21 +177,17 @@ void main() {
         child: const IrcApp(),
       ),
     );
+    await tester.pumpAndSettle();
+    // Set up already: straight to the app, Your networks in You.
+    expect(find.text('Welcome to IRCage'), findsNothing);
+    await showYou(tester);
     expect(find.text('Your networks'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('While the app is open'), findsOneWidget);
     expect(find.text('Direct'), findsOneWidget);
     expect(find.text('Connected'), findsNothing);
 
-    Future<void> menu(String name, String item) async {
-      await tester.ensureVisible(find.byTooltip('Options for $name'));
-      await tester.tap(find.byTooltip('Options for $name'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(item));
-      await tester.pumpAndSettle();
-    }
-
-    await menu('Home', 'Edit Home');
+    await networkMenu(tester, 'Home', 'Edit Home');
     expect(find.text('Edit network'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Home'), 'Work');
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Save'));
@@ -215,12 +196,13 @@ void main() {
     expect(find.text('Work'), findsOneWidget);
 
     // Remove asks first.
-    await menu('Work', 'Remove Work');
+    await networkMenu(tester, 'Work', 'Remove Work');
     expect(find.text('Remove Work?'), findsOneWidget);
     await tester.tap(find.text('Remove').last);
     await tester.pumpAndSettle();
     expect(find.text('Work'), findsNothing);
-    expect(find.text('Your networks'), findsNothing);
+    // The last one: the welcome again.
+    expect(find.text('Welcome to IRCage'), findsOneWidget);
     expect(store.getString('customNetworks'), '[]');
   });
 
@@ -256,9 +238,8 @@ void main() {
     );
     transports.add(_Transport());
     await enterNick(tester, 'me');
-    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Home'));
+    await showYou(tester);
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     transports.last.incoming.add(':irc.example.net 001 me :Welcome');
@@ -266,11 +247,8 @@ void main() {
     expect(connects, [('irc.example.net', 6697)]);
 
     Future<void> openEdit() async {
-      await _showYou(tester);
-      await tester.tap(find.byTooltip('Options for irc.example.net'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit irc.example.net'));
-      await tester.pumpAndSettle();
+      await showYou(tester);
+      await networkMenu(tester, 'Home', 'Edit Home');
       expect(find.text('Edit network'), findsOneWidget);
     }
 
@@ -280,6 +258,11 @@ void main() {
     await tester.enterText(
       find.widgetWithText(TextField, 'Server password (optional)'),
       'hunter2',
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Account'), 'acct');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Account password'),
+      'nickpw',
     );
     transports.add(_Transport());
     await tester.ensureVisible(
@@ -292,11 +275,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(connects.last, ('irc.example.net', 7000));
     expect(transports.last.written, contains('PASS hunter2'));
+    // The new login is used at once (no SASL here: NickServ).
+    transports.last.incoming.add(':irc.example.net 001 me :Welcome');
+    await tester.pumpAndSettle();
+    expect(
+      transports.last.written,
+      contains('PRIVMSG NickServ :IDENTIFY acct nickpw'),
+    );
     expect(store.getString('customNetworks'), contains('"port":7000'));
 
     // Remove forgets it and closes it.
-    transports.last.incoming.add(':irc.example.net 001 me :Welcome');
-    await tester.pumpAndSettle();
     await openEdit();
     await tester.ensureVisible(find.text('Remove'));
     await tester.tap(find.text('Remove'));
@@ -305,7 +293,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(store.getString('customNetworks'), '[]');
-    expect(find.text('Add by server address'), findsOneWidget);
+    expect(find.text('Welcome to IRCage'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
@@ -336,11 +324,12 @@ void main() {
     await tester.pumpAndSettle();
     transport.incoming.add(':irc.libera.chat 001 me :Welcome');
     await tester.pumpAndSettle();
-    await _showYou(tester);
-    await tester.tap(find.byTooltip('Options for irc.libera.chat'));
+    await showYou(tester);
+    await tester.tap(find.byTooltip('Options for Libera.Chat'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Close '), findsOneWidget);
-    expect(find.textContaining('Edit '), findsOneWidget);
+    expect(find.text('Disconnect from Libera.Chat'), findsOneWidget);
+    expect(find.text('Edit Libera.Chat'), findsOneWidget);
+    expect(find.text('Remove Libera.Chat'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

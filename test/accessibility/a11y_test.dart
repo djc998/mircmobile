@@ -76,10 +76,6 @@ Future<FakeTransport> launch(
 
 Future<void> connect(WidgetTester tester, FakeTransport t) async {
   await enterNick(tester, 'me');
-  FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('Libera.Chat'));
-  await tester.pumpAndSettle();
   await addNetwork(tester, 'Libera.Chat');
   await tester.pumpAndSettle();
   t.incoming

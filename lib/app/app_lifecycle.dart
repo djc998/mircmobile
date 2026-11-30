@@ -98,7 +98,7 @@ class _AppLifecycleWatcherState extends ConsumerState<AppLifecycleWatcher> {
   Future<void> _connectIrcage() async {
     final credentials = await ref.read(ircageAccountRepositoryProvider).load();
     if (!mounted || credentials == null) return _stopWaiting();
-    await openIrcage(ref, credentials);
+    await openIrcage(ProviderScope.containerOf(context), credentials);
     if (mounted) ref.read(routerProvider).go('/chat');
   }
 

@@ -5,7 +5,8 @@ import 'package:irc_client/core/safety/content_filter.dart';
 import 'package:irc_client/core/theme/app_theme.dart';
 import 'package:irc_client/features/calls/presentation/call_widgets.dart';
 import 'package:irc_client/features/chat/presentation/chat_shell.dart';
-import 'package:irc_client/features/connection/presentation/network_picker_screen.dart';
+import 'package:irc_client/features/connection/presentation/add_network_screen.dart';
+import 'package:irc_client/features/connection/presentation/welcome_screen.dart';
 import 'package:irc_client/features/discovery/presentation/room_browser_screen.dart';
 import 'package:irc_client/features/ircage/presentation/ircage_account_screen.dart';
 import 'package:irc_client/features/safety/application/safety_controller.dart';
@@ -31,9 +32,10 @@ final routerProvider = Provider<GoRouter>(
       return state.matchedLocation == '/terms' ? null : '/terms';
     },
     routes: [
+      GoRoute(path: '/', builder: (context, state) => const WelcomeScreen()),
       GoRoute(
-        path: '/',
-        builder: (context, state) => const NetworkPickerScreen(),
+        path: '/add-network',
+        builder: (context, state) => const AddNetworkScreen(),
       ),
       GoRoute(
         path: '/terms',
@@ -46,8 +48,11 @@ final routerProvider = Provider<GoRouter>(
           signIn: state.uri.queryParameters['mode'] == 'signin',
         ),
       ),
-      // Stay online is part of Networks now (Always on).
-      GoRoute(path: '/stay-online', redirect: (context, state) => '/'),
+      // Stay online is part of Add a network now (Always on).
+      GoRoute(
+        path: '/stay-online',
+        redirect: (context, state) => '/add-network',
+      ),
       GoRoute(
         path: '/appearance',
         builder: (context, state) => const AppearanceScreen(),

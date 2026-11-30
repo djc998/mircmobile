@@ -8,10 +8,9 @@ the app is closed (see [server.md](../server.md)). No server, port or
 ## On the welcome screen
 
 - **Create account** and **Sign in** when this device has no IRCage account.
-- **Continue as <name>** once it has one (one tap; "Go to IRCage" when it's
-  already open). "Continue on …" at the top reopens IRCage with the other
-  networks that were open.
-- Other networks follow under **Or use another network**, as before.
+- Once signed in, launches reconnect and skip the welcome
+  ([onboarding.md](onboarding.md)); IRCage is first in Your networks (You).
+- **Add a network** for the others.
 
 ## Create account
 

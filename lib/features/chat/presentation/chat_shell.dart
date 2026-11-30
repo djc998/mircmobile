@@ -24,7 +24,6 @@ import 'package:irc_client/features/chat/application/conversations.dart';
 import 'package:irc_client/features/chat/application/panel_prefs.dart';
 import 'package:irc_client/features/chat/presentation/change_nick_dialog.dart';
 import 'package:irc_client/features/chat/presentation/chat_screen.dart';
-import 'package:irc_client/features/chat/presentation/edit_network.dart';
 import 'package:irc_client/features/chat/presentation/find_in_chat.dart';
 import 'package:irc_client/features/discovery/presentation/room_browser_screen.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
@@ -129,14 +128,6 @@ class _ChatShellState extends ConsumerState<ChatShell> {
     join: () => ChatScreen.promptJoin(context, _controller),
     createRoom: () => showCreateRoomDialog(context, ref),
     appearance: () => context.push('/appearance'),
-    closeNetwork: (id) => ChatScreen.closeNetwork(context, ref, id),
-    canEdit: (id) => canEditNetwork(ref, id),
-    editNetwork: (id) => editAddedNetwork(
-      context,
-      ref,
-      id,
-      close: (id) => ChatScreen.closeNetwork(context, ref, id),
-    ),
   );
 
   Future<void> _quickSwitch(BuildContext context) async {
@@ -185,7 +176,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
       onJoin: () => unawaited(ChatScreen.promptJoin(context, _controller)),
       onBrowse: () => _showTab(HomeTab.discover),
       onMentions: () => _showTab(HomeTab.mentions),
-      onAddNetwork: () => context.go('/'),
+      onAddNetwork: () => unawaited(context.push('/add-network')),
       onAppearance: () => unawaited(context.push('/appearance')),
       onSettings: () => unawaited(context.push('/settings')),
       onToggleSidebar: () =>
@@ -893,9 +884,6 @@ class YouView extends ConsumerWidget {
           ),
           Expanded(
             child: NetworksPanel(
-              state: state,
-              prefs: ref.watch(roomPrefsProvider),
-              controller: ref.read(chatControllerProvider.notifier),
               onChangeNick: (id) =>
                   showChangeNickDialog(context, ref, networkId: id),
               actions: actions,
