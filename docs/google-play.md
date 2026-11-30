@@ -86,13 +86,14 @@ fine for trying them, but Play refuses them.
 
 ### Short description (80)
 
-> IRC chat rooms, made easy. No account, no ads, no tracking.
+> IRC chat rooms, made easy. No account needed, no ads, no tracking.
 
 ### Full description (4000)
 
 > IRCage is a modern app for IRC, the open chat network that has hosted
 > real-time chat rooms for decades. Pick a nickname, pick a network, and
-> you're in. No account and no sign-up.
+> you're in. No account needed; a free IRCage account is optional and keeps
+> you in your rooms on IRCage's own network while the app is closed.
 >
 > FIND YOUR ROOMS
 > • Discover every room on a network, sorted by size, with topics and
@@ -119,17 +120,20 @@ fine for trying them, but Play refuses them.
 > older history
 > • /commands, a classic mIRC theme and compact layout
 >
-> IRCage has no ads, no analytics and no tracking. Your chats go between
-> your device and the networks you choose.
+> No ads, no analytics and no tracking. Your chats go between your device
+> and the networks you connect to; with an IRCage account, our server keeps
+> your messages on IRCage's network so you can catch up.
 
 ## App content (Policy → App content)
 
 - **Privacy policy:** https://ircage.com/privacy
 - **Ads:** No.
-- **App access:** All functionality is available without special access.
-  (No login. Add the reviewer note below under "Instructions" anyway.)
-- **Account deletion:** the app has no accounts, so "No" to creating
-  accounts.
+- **App access:** Some functionality is restricted: IRCage's own network and
+  Always on need an IRCage account. Give a demo account and the reviewer
+  note below. Everything else needs no login.
+- **Account deletion:** the app lets people create accounts: **Yes**. Play
+  wants a way to delete inside the app and a web link. **Neither exists
+  yet** (email to support@ircage.com only), so this must be built first.
 - **Target audience:** 18 and over only. (Choosing younger ages brings in
   the Families policy, which an open chat app can't meet.)
 - **Content rating** (IARC questionnaire, category *Communication* /
@@ -195,11 +199,14 @@ open them; they're declared anyway, on the safe side.
 Paste into **App access → instructions** (and the release notes for the
 first closed test, if you like):
 
-> IRCage is a client for IRC, an open chat protocol run by independent
-> networks (we don't run the chat servers). No sign-in is needed.
+> IRCage is a client for IRC, an open chat protocol. Most networks are
+> independent; we also run one, irc.ircage.com, with an optional free
+> account. No sign-in is needed for the rest. Demo IRCage account: [name
+> and password].
 >
-> 1. Agree to the terms, choose a nickname (any, such as "reviewer42"),
->    and tap Libera.Chat.
+> 1. Agree to the terms, tap Add a network, tap Add beside Libera.Chat,
+>    choose a nickname (any, such as "reviewer42") and Only while the app
+>    is open.
 > 2. Open Discover to browse rooms, or join #libera to chat.
 > 3. Long-press someone's message for Report message. Profiles have Ignore
 >    and Report. Settings → Safety has the word filter and adult-room

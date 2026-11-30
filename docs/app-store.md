@@ -89,13 +89,14 @@ the app has no non-exempt encryption, which needs legal advice first.
 ### Promotional text (170)
 
 > Find a room, say hello. IRCage brings the classic chat rooms of IRC to
-> your iPhone and iPad: no account, no ads, no tracking.
+> your iPhone and iPad: no account needed, no ads, no tracking.
 
 ### Description
 
 > IRCage is a modern app for IRC, the open chat network that has hosted
 > real-time chat rooms for decades. Pick a nickname, pick a network, and
-> you're in. No account and no sign-up.
+> you're in. No account needed; a free IRCage account is optional and keeps
+> you in your rooms on IRCage's own network while the app is closed.
 >
 > FIND YOUR ROOMS
 > • Discover every room on a network, sorted by size, with topics and
@@ -122,8 +123,9 @@ the app has no non-exempt encryption, which needs legal advice first.
 > older history
 > • /commands, a classic mIRC theme and compact layout
 >
-> IRCage has no ads, no analytics and no tracking. Your chats go between
-> your device and the networks you choose.
+> No ads, no analytics and no tracking. Your chats go between your device
+> and the networks you connect to; with an IRCage account, our server keeps
+> your messages on IRCage's network so you can catch up.
 
 ### Keywords (100)
 
@@ -164,8 +166,13 @@ Matches `ios/Runner/PrivacyInfo.xcprivacy` and the privacy policy.
   Messages on networks you connect to directly (Direct) go to those
   networks, not to us.
 
-The label will read **Data Linked to You: Contact Info, User Content,
-Identifiers** and **Data Not Linked to You: User Content**.
+**Other User Content** is declared linked in the manifest, because Always
+on logins are (reports alone aren't). The label will read **Data Linked to
+You: Contact Info, User Content, Identifiers** and **Data Not Linked to
+You: User Content** (photos).
+
+**Not ready: account deletion.** Apple requires deleting the account inside
+the app (Guideline 5.1.1(v)); today it's by email only.
 
 ## Age rating
 
@@ -193,14 +200,19 @@ Play's target audience is 18+ too.
 
 ## Notes for the reviewer
 
-Paste into **App Review Information → Notes**. No demo account is needed.
+Paste into **App Review Information → Notes**. Fill in a demo
+IRCage account (create one for reviewers): Apple asks for one when an app
+has accounts, even optional ones.
 
-> IRCage is a client for IRC, an open chat protocol run by independent
-> networks (we don't run the chat servers). No sign-in is needed.
+> IRCage is a client for IRC, an open chat protocol. Most networks are
+> independent; we also run one, irc.ircage.com, with an optional free
+> account. No sign-in is needed for the rest. Demo IRCage account: [name
+> and password].
 >
 > To try it:
-> 1. Agree to the terms, choose a nickname (any, such as "reviewer42"),
->    and tap Libera.Chat.
+> 1. Agree to the terms, tap Add a network, tap Add beside Libera.Chat,
+>    choose a nickname (any, such as "reviewer42") and Only while the app
+>    is open.
 > 2. Open Discover to browse rooms, or join #libera to chat.
 > 3. Long-press someone's message for Report message. Profiles have Ignore
 >    and Report. Settings → Safety has the word filter and adult-room
