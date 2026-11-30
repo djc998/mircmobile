@@ -19,9 +19,12 @@ address** opens a form for a server that isn't in the list:
 - **Server password (optional)**: sent as `PASS` before registering, for
   bouncers such as soju or ZNC and private servers. Kept in the device
   keychain, never in the settings file.
+- **Registered nickname (optional)**: **Account** and **Account password**,
+  your nickname account on that network. Logs in each time it connects
+  (SASL, or NickServ where the network has no SASL); the password is in
+  the device keychain.
 
-**Connect** saves the network and connects with the nickname and Advanced
-options. It shows in **Your networks** as **Direct**, with a menu whose
+**Connect** saves the network and connects as you (Settings → You). It shows in **Your networks** as **Direct**, with a menu whose
 **Edit** reopens the form with **Save**, **Save and connect** and
 **Remove**. Networks added from the list Direct are saved the same way, so
 they can be edited too.

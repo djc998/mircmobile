@@ -112,13 +112,20 @@ class CapNegotiator {
       case '410' || '421' when !_finished && _started:
         // Invalid CAP subcommand, or a server without CAP support at all.
         if (m.param(1) == 'CAP' || m.command == '410') {
+          if (sasl != null) saslOutcome = SaslOutcome.unavailable;
           _end();
           return true;
         }
         return false;
       case '001':
         // Some servers never answer CAP; registration completing ends it.
-        _finished = true;
+        if (!_finished) {
+          _finished = true;
+          if (sasl != null && saslOutcome == SaslOutcome.notAttempted) {
+            saslOutcome = SaslOutcome.unavailable;
+          }
+          onFinished?.call(saslOutcome);
+        }
         return false;
     }
     return false;

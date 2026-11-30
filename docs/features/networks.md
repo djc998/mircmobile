@@ -34,11 +34,12 @@ IRCage account → Your networks:
   rooms are left out, with a line saying how many are hidden.
 - **Add by server address** opens the form for any other server or
   bouncer ([custom-networks.md](custom-networks.md)).
-- **Advanced options**: nickname for Direct networks, rooms to join, account
-  login, username, real name, chat history and calls.
+- **Settings** (the gear at top right, next to Appearance): who you are
+  (Settings → You) and everything else.
 
 **Add** opens a sheet (a dialog on a wide window): **Add EFnet**, its
-people and whether it's encrypted, a **Nickname**, and two choices:
+people and whether it's encrypted, a **Nickname** (saved as yours, Settings
+→ You), and two choices:
 
 - **Stay online with IRCage**: picked when you're signed in to IRCage and
   the network allows it. Says "1 of 3 used"; without an account it says
@@ -46,13 +47,22 @@ people and whether it's encrypted, a **Nickname**, and two choices:
   whose servers each have their own certificate, or once 3 are Always on.
 - **Only while the app is open**: connects straight from the device.
 
+With **Only while the app is open**, **I have a registered nickname**
+opens **Account (optional)**, for when it differs from the nickname, and
+**Password**. The login is kept for that network, its password in the
+device keychain and nowhere else, and used each time it connects: over
+SASL where the network has it, else by NickServ `IDENTIFY` once connected
+(DALnet). It can be changed later in the network's **Edit** form. Logins
+for Always on networks are a separate step, still to come: there, log in
+once it's connected.
+
 A network without encryption says so in the sheet before you add it.
 Direct uses the app's own server for networks it already knew (Libera.Chat,
 OFTC, EFnet, Undernet, DALnet, Rizon), so favorites and services keep
 working; Always on uses the bouncer's.
 
 **On a wide window** (900 points or more, the Mac and iPad) the screen has
-two panes: IRCage, Your networks and Advanced options on the left, the list
+two panes: IRCage and Your networks on the left, the list
 on the right as a grid of cards.
 
 When the list can't be fetched (offline), the six built-in networks show
@@ -73,6 +83,12 @@ instead, Direct only.
   ([stay-online.md](stay-online.md)).
 - Direct networks are saved as your own networks (`customNetworksProvider`);
   built-in networks that were open before this screen are kept there too.
+- Logins: `SavedConnection.logins` (host → account; the one login of older
+  saves becomes its network's), `setLogin`, `credentialsFor`; passwords
+  under `sasl:<host>:<account>` in the `SecretStore`. The NickServ
+  fallback is `_identifyWithoutSasl` in `chat_controller.dart`, with
+  `NetworkServices.identifyAs`; a server that ignores CAP now reports SASL
+  as unavailable (`cap_negotiator.dart`).
 
 ## Tests
 
@@ -80,8 +96,11 @@ instead, Direct only.
   adult, always-on, the BouncerServ command), the screen end to end (signs
   in to the bouncer, hides adult networks, search, adds EFnet Always on
   with its pinned certificate, shows it in Your networks, warns before
-  Undernet, GIMPnet is Direct only, removes), and adding DALnet Direct
-  without an account.
+  Undernet, GIMPnet is Direct only, removes), adding DALnet Direct with a
+  login and no IRCage account (kept in the keychain, NickServ IDENTIFY
+  after connecting), and the two panes.
+- `test/features/connection/saved_connection_test.dart`: logins per
+  network, carrying over older saves, Settings → You leaving logins alone.
 - `test/support/networks_screen.dart`: `enterNick` and `addNetwork`, used by
   the tests that connect.
 

@@ -54,14 +54,6 @@ Finder chatText(String text) => find.descendant(
   matching: find.textContaining(text, findRichText: true),
 );
 
-/// Opens Advanced options on the welcome screen (unless it's open).
-Future<void> openAdvanced(WidgetTester tester) async {
-  if (find.text('Rooms to join (optional)').evaluate().isNotEmpty) return;
-  await tester.ensureVisible(find.text('Advanced options'));
-  await tester.tap(find.text('Advanced options'));
-  await tester.pumpAndSettle();
-}
-
 /// Adds a network from the list on the Networks screen, Direct.
 Future<void> tapNetwork(WidgetTester tester, String name) =>
     addNetwork(tester, name);
@@ -106,11 +98,6 @@ void main() {
 
     expect(find.text('Add a network'), findsOneWidget);
     await enterNick(tester, 'me');
-    await openAdvanced(tester);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Rooms to join (optional)'),
-      'flutter',
-    );
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
 
@@ -128,7 +115,6 @@ void main() {
       ..add(':alice!a@h PRIVMSG #flutter :hi me!');
     await tester.pumpAndSettle();
 
-    expect(transport.written, contains('JOIN #flutter'));
     expect(find.widgetWithText(AppBar, '#flutter'), findsOneWidget);
     // The header counts people; the topic is in Chat info.
     expect(find.textContaining('2 people · '), findsOneWidget);
@@ -272,16 +258,7 @@ void main() {
     await launch();
     expect(find.textContaining('Continue on'), findsNothing);
     await enterNick(tester, 'me');
-    await openAdvanced(tester);
-    await tester.ensureVisible(find.text('Log in with a registered account'));
-    await tester.tap(find.text('Log in with a registered account'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Account name'),
-      'meacct',
-    );
-    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw1');
-    await tapNetwork(tester, 'Libera.Chat');
+    await addNetwork(tester, 'Libera.Chat', account: 'meacct', password: 'pw1');
     await tester.pumpAndSettle();
     transport.incoming
       ..add(':s 001 me :Welcome')
@@ -308,9 +285,7 @@ void main() {
     transport = FakeTransport();
     await launch();
     expect(find.text('Continue on Libera.Chat'), findsOneWidget);
-    expect(find.textContaining('rejoins #second'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'me'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'meacct'), findsOneWidget);
+    expect(find.textContaining('as me · rejoins #second'), findsOneWidget);
 
     await tester.tap(find.text('Continue on Libera.Chat'));
     await tester.pumpAndSettle();
@@ -559,10 +534,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final transports = <String, FakeTransport>{};
-    final store = MemoryKeyValueStore(
+    final store = MemoryKeyValueStore({
       // #fav is a favorite on OFTC from an earlier launch.
-      {'roomPrefs': '{"favorites":{"irc.oftc.net":["#fav"]},"recents":{}}'},
-    );
+      'roomPrefs': '{"favorites":{"irc.oftc.net":["#fav"]},"recents":{}}',
+      // Settings → You: favorite rooms don't rejoin by themselves.
+      'savedConnection':
+          '{"nick":"me","networkHost":"","rejoinFavorites":false}',
+    });
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -576,11 +554,6 @@ void main() {
       ),
     );
     await enterNick(tester, 'me');
-    await openAdvanced(tester);
-    await tester.tap(
-      find.widgetWithText(SwitchListTile, 'Rejoin my favorite rooms'),
-    );
-    await tester.pumpAndSettle();
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transports['irc.libera.chat']!.incoming
@@ -853,7 +826,7 @@ void main() {
     // The settings sheet is long now; scroll to the invite box.
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Invite'));
     await tester.pumpAndSettle();
-    await enterNick(tester, 'bob');
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'bob');
     await tester.tap(find.widgetWithText(FilledButton, 'Invite'));
     // Opening the settings also asked for the ban list, so flood control
     // may hold this line back for a moment.

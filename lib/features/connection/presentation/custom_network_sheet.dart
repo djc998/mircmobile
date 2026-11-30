@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/features/connection/data/custom_networks.dart';
+import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the user did in the sheet.
@@ -41,6 +42,15 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
   );
   late final _name = TextEditingController(text: widget.editing?.name);
   final _password = TextEditingController();
+  late final _account = TextEditingController(
+    text: widget.editing == null
+        ? ''
+        : ref
+                  .read(savedConnectionRepositoryProvider)
+                  .loginFor(widget.editing!.host) ??
+              '',
+  );
+  final _loginPassword = TextEditingController();
   late bool _tls = widget.editing?.useTls ?? true;
   String? _serverError;
   String? _portError;
@@ -57,6 +67,19 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
           }
         }),
       );
+      final account = _account.text;
+      if (account.isNotEmpty) {
+        unawaited(
+          ref
+              .read(savedConnectionRepositoryProvider)
+              .loadPassword(host, account)
+              .then((pw) {
+                if (mounted && pw != null && _loginPassword.text.isEmpty) {
+                  _loginPassword.text = pw;
+                }
+              }),
+        );
+      }
     }
   }
 
@@ -66,6 +89,8 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
     _port.dispose();
     _name.dispose();
     _password.dispose();
+    _account.dispose();
+    _loginPassword.dispose();
     super.dispose();
   }
 
@@ -114,6 +139,17 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
       previousHost: editing?.host,
       password: _password.text,
     );
+    // The account login moves with the server address.
+    final logins = ref.read(savedConnectionRepositoryProvider);
+    if (editing != null &&
+        editing.host.toLowerCase() != network.host.toLowerCase()) {
+      await logins.setLogin(editing.host, '');
+    }
+    await logins.setLogin(
+      network.host,
+      _account.text,
+      password: _loginPassword.text,
+    );
     if (!mounted) return;
     Navigator.pop(context, (
       network: network,
@@ -124,6 +160,9 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
   Future<void> _remove() async {
     final editing = widget.editing!;
     await ref.read(customNetworksProvider.notifier).remove(editing.host);
+    await ref
+        .read(savedConnectionRepositoryProvider)
+        .setLogin(editing.host, '');
     if (!mounted) return;
     Navigator.pop(context, (
       network: editing,
@@ -223,6 +262,36 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
                         'Only if the server or bouncer asks for one. Kept '
                         'in the device keychain.',
                     helperMaxLines: 2,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Registered nickname (optional)',
+                  style: TypeScale.heading.copyWith(color: tokens.textPrimary),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _account,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Account',
+                    helperText:
+                        'Your nickname account on this network. Logs in each '
+                        'time it connects.',
+                    helperMaxLines: 2,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _loginPassword,
+                  obscureText: true,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Account password',
+                    helperText: 'Kept in the device keychain.',
                     border: OutlineInputBorder(),
                   ),
                 ),

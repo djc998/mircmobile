@@ -20,7 +20,7 @@ messages from them: see [chathistory.md](chathistory.md).
 - **What is saved:** messages, actions (`/me`), notices and your own
   messages, up to the last 1,000 per conversation shown and about 2,000 kept
   on disk. Joins, quits, errors and the server tab are not saved.
-- **Settings** (start screen, **Advanced options**):
+- **Settings → Chat history**:
   - **Save chat history on this device** (on by default). Turning it off
     stops saving and loading history; what is already saved stays until
     deleted.

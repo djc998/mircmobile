@@ -7,11 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:irc_client/app/app.dart';
 import 'package:irc_client/app/legal.dart';
+import 'package:irc_client/core/irc/formatting.dart';
+import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/core/ui/adaptive.dart';
 import 'package:irc_client/features/calls/application/call_controller.dart';
 import 'package:irc_client/features/calls/presentation/call_widgets.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/notifications/application/notification_settings.dart';
@@ -118,6 +121,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
+                const _YouGroup(),
                 _Group(
                   title: 'Look',
                   children: [
@@ -140,16 +144,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         leading: const Icon(Icons.account_circle_outlined),
                         title: Text(ircageAccount),
                         subtitle: const Text('Signed in on this device'),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.cloud_done_outlined),
-                        title: const Text('Your networks'),
-                        subtitle: const Text(
-                          'Add networks, and keep them always on, even with '
-                          'the app closed',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.go('/'),
                       ),
                       ListTile(
                         leading: const Icon(Icons.logout),
@@ -430,6 +424,186 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+}
+
+/// Who you are on networks you connect to directly: nickname, username and
+/// real name, and whether favorite rooms rejoin. IRCage and Always on
+/// networks use your IRCage account instead.
+class _YouGroup extends ConsumerStatefulWidget {
+  const _YouGroup();
+
+  @override
+  ConsumerState<_YouGroup> createState() => _YouGroupState();
+}
+
+class _YouGroupState extends ConsumerState<_YouGroup> {
+  SavedConnection? get _me =>
+      ref.read(savedConnectionRepositoryProvider).load();
+
+  Future<void> _edit({
+    required String title,
+    required String? value,
+    required String help,
+    required Future<void> Function(String) save,
+    String? hint,
+    String? Function(String)? check,
+  }) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextPrompt(
+        title: title,
+        value: value ?? '',
+        help: help,
+        hint: hint,
+        check: check,
+      ),
+    );
+    if (result == null) return;
+    await save(result);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(savedConnectionRepositoryProvider);
+    final me = _me;
+    String shown(String? v, String fallback) =>
+        v == null || v.trim().isEmpty ? fallback : v.trim();
+    return _Group(
+      title: 'You',
+      children: [
+        ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text('Nickname'),
+          subtitle: Text(shown(me?.nick, 'Not set')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _edit(
+            title: 'Nickname',
+            value: me?.nick,
+            help:
+                'How you appear on networks you connect to directly. '
+                'Letters, numbers and _-[]{}|^, starting with a letter.',
+            check: (v) =>
+                isValidNick(v) ? null : 'Letters, numbers and _-[]{}|^ only',
+            save: (v) => repo.saveIdentity(nick: v),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.badge_outlined),
+          title: const Text('Username'),
+          subtitle: Text(shown(me?.username, IrcClient.defaultUsername)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _edit(
+            title: 'Username',
+            value: me?.username,
+            hint: IrcClient.defaultUsername,
+            help:
+                'Shown after your nickname, as in nick!username@host. '
+                'Leave it empty for the default.',
+            save: (v) => repo.saveIdentity(username: v),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.short_text),
+          title: const Text('Real name'),
+          subtitle: Text(shown(me?.realname, IrcClient.defaultRealname)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _edit(
+            title: 'Real name',
+            value: me?.realname,
+            hint: IrcClient.defaultRealname,
+            help:
+                "Anyone can see it when they look you up. It needn't be "
+                'your real name.',
+            save: (v) => repo.saveIdentity(realname: v),
+          ),
+        ),
+        SwitchListTile.adaptive(
+          secondary: const Icon(Icons.star_outline),
+          title: const Text('Rejoin my favorite rooms'),
+          subtitle: const Text('When a network connects'),
+          value: me?.rejoinFavorites ?? true,
+          onChanged: (v) async {
+            await repo.saveIdentity(rejoinFavorites: v);
+            if (mounted) setState(() {});
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.hub_outlined),
+          title: const Text('Your networks'),
+          subtitle: const Text('Add networks, and their logins'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.go('/'),
+        ),
+      ],
+    );
+  }
+}
+
+/// A dialog with one text field; returns the text, trimmed, on Save.
+class _TextPrompt extends StatefulWidget {
+  const _TextPrompt({
+    required this.title,
+    required this.value,
+    required this.help,
+    this.hint,
+    this.check,
+  });
+
+  final String title;
+  final String value;
+  final String help;
+  final String? hint;
+  final String? Function(String)? check;
+
+  @override
+  State<_TextPrompt> createState() => _TextPromptState();
+}
+
+class _TextPromptState extends State<_TextPrompt> {
+  late final _field = TextEditingController(text: widget.value);
+  String? _error;
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final text = _field.text.trim();
+    final problem = widget.check?.call(text);
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _field,
+      autofocus: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      onSubmitted: (_) => _done(),
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        helperText: widget.help,
+        helperMaxLines: 3,
+        errorText: _error,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(onPressed: _done, child: const Text('Save')),
+    ],
+  );
 }
 
 /// A titled group of rows on a raised card, like the system settings.

@@ -10,8 +10,6 @@ import 'package:irc_client/core/irc/networks.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/core/ui/adaptive.dart';
-import 'package:irc_client/features/calls/application/call_controller.dart';
-import 'package:irc_client/features/calls/presentation/call_widgets.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/connection/data/custom_networks.dart';
 import 'package:irc_client/features/connection/data/saved_connection.dart';
@@ -28,8 +26,9 @@ import 'package:material_ui/material_ui.dart';
 /// Networks: IRCage at the top, then your networks (each Always on, kept
 /// by IRCage's bouncer, or Direct, only while the app is open), then a
 /// searchable list of about 80 networks to add, with a server address for
-/// anything else. Everything else is behind Advanced options. Two panes on
-/// a wide window (docs/features/networks.md).
+/// anything else. Who you are (nickname, username, real name) is in
+/// Settings → You, the gear at top right; each network keeps its own
+/// account login. Two panes on a wide window (docs/features/networks.md).
 ///
 /// Remembers the nickname, open networks and account, and offers a one-tap
 /// "Continue" card that reconnects every network that was open. Opened
@@ -44,20 +43,12 @@ class NetworkPickerScreen extends ConsumerStatefulWidget {
 }
 
 class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
-  final _nick = TextEditingController();
-  final _channels = TextEditingController();
-  final _account = TextEditingController();
-  final _password = TextEditingController();
-  final _username = TextEditingController();
-  final _realname = TextEditingController();
   final _search = TextEditingController();
-  bool _useAccount = false;
-  bool _rememberPassword = true;
-  bool _rejoinFavorites = true;
-  late bool _saveHistory = ref
-      .read(chatControllerProvider.notifier)
-      .saveHistory;
   SavedConnection? _saved;
+
+  /// Your nickname (Settings → You), changed by the Add sheet too.
+  String get _nickname =>
+      ref.read(savedConnectionRepositoryProvider).load()?.nick.trim() ?? '';
 
   @override
   void initState() {
@@ -72,33 +63,10 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
     if (saved == null) return;
     _keepBuiltIns(saved);
     _saved = saved;
-    _nick.text = saved.nick;
-    _rememberPassword = saved.rememberPassword;
-    _rejoinFavorites = saved.rejoinFavorites;
-    _username.text = saved.username ?? '';
-    _realname.text = saved.realname ?? '';
-    final account = saved.account;
-    if (account != null && account.isNotEmpty) {
-      _useAccount = true;
-      _account.text = account;
-      unawaited(
-        repo.loadPassword(saved.networkHost, account).then((pw) {
-          if (mounted && pw != null && _password.text.isEmpty) {
-            _password.text = pw;
-          }
-        }),
-      );
-    }
   }
 
   @override
   void dispose() {
-    _nick.dispose();
-    _channels.dispose();
-    _account.dispose();
-    _password.dispose();
-    _username.dispose();
-    _realname.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -141,7 +109,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
   /// picks.
   Future<void> _addFromList(OutsideNetwork network) async {
     final account = ref.read(ircageAccountRepositoryProvider).accountName;
-    final typed = _nick.text.trim();
+    final typed = _nickname;
     final choice = await showAddNetworkSheet(
       context,
       network: network,
@@ -150,8 +118,17 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
       used: bouncerNetworksOf(ref.read(chatControllerProvider)).length,
     );
     if (choice == null || !mounted) return;
-    _nick.text = choice.nick;
+    final repo = ref.read(savedConnectionRepositoryProvider);
+    await repo.saveIdentity(nick: choice.nick);
+    if (!mounted) return;
     if (!choice.alwaysOn) {
+      if (choice.login case final login?) {
+        await repo.setLogin(
+          network.direct.host,
+          login.account,
+          password: login.password,
+        );
+      }
       await _addDirect(network);
       return;
     }
@@ -221,7 +198,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
     final session = ref
         .read(chatControllerProvider)
         .networks[c.host.toLowerCase()];
-    final nick = session?.client.nick ?? _nick.text.trim();
+    final nick = session?.client.nick ?? _nickname;
     if (!isValidNick(nick)) {
       return _say('Add a nickname first: tap ${c.displayName} to connect.');
     }
@@ -328,43 +305,15 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
         if (!chat.networks.containsKey(n.host.toLowerCase())) n,
   ];
 
-  Future<void> _confirmDeleteHistory() async {
-    final ok = await confirmAction(
-      context,
-      title: 'Delete saved history?',
-      message:
-          'This deletes the saved messages of every room and private chat '
-          'on this device. It cannot be undone.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    if (!ok) return;
-    await ref.read(chatControllerProvider.notifier).clearAllHistory();
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Saved history deleted.')));
-    }
-  }
-
   bool _checkNick() {
-    if (isValidNick(_nick.text.trim())) return true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Set your nickname in Advanced options: letters, numbers and '
-          '_-[]{}|^ only, starting with a letter.',
-        ),
-      ),
-    );
+    if (isValidNick(_nickname)) return true;
+    _say('Set your nickname first, in Settings → You.');
+    unawaited(context.push('/settings'));
     return false;
   }
 
-  /// Connects to the requested networks, keeping any that are already open.
-  ///
-  /// Rooms typed in the form only apply when connecting to one network.
-  /// The account login is used for the one network picked, or for any
-  /// network that has a saved password for that account.
+  /// Connects to the requested networks, keeping any that are already open,
+  /// as you (Settings → You), each with its own account login.
   Future<void> _connect(List<IrcNetwork> requested) async {
     // IRCage connects with its own account (nickname = account name).
     final withIrcage = requested.any((n) => isIrcage(n.host));
@@ -377,18 +326,9 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
       if (!signedIn || networks.isEmpty) return;
     }
     if (networks.isEmpty || !_checkNick()) return;
-    final nick = _nick.text.trim();
-    final single = networks.length == 1;
-    final typed = single
-        ? _channels.text
-              .split(RegExp(r'[\s,]+'))
-              .where((c) => c.isNotEmpty)
-              .map((c) => c.startsWith('#') ? c : '#$c')
-              .toList()
-        : const <String>[];
     final repo = ref.read(savedConnectionRepositoryProvider);
+    final me = repo.load()!;
     final chat = ref.read(chatControllerProvider);
-    final account = _useAccount ? _account.text.trim() : '';
 
     // Every network open after this, so the next launch can reopen them.
     // A bouncer's networks come back with the bouncer, so it's listed once.
@@ -400,17 +340,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
     }.toList();
     unawaited(
       repo.save(
-        SavedConnection(
-          nick: nick,
-          networkHost: networks.first.host,
-          account: account.isEmpty ? null : account,
-          rememberPassword: _rememberPassword,
-          rejoinFavorites: _rejoinFavorites,
-          username: _username.text.trim().isEmpty ? null : _username.text,
-          realname: _realname.text.trim().isEmpty ? null : _realname.text,
-          networkHosts: open,
-        ),
-        password: single ? _password.text : null,
+        me.copyWith(networkHost: networks.first.host, networkHosts: open),
       ),
     );
 
@@ -424,22 +354,10 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
         controller.selectBuffer(ChatState.bufferKey(id, statusBuffer));
         continue;
       }
-      final favorites = _rejoinFavorites
+      final favorites = me.rejoinFavorites
           ? ref.read(roomPrefsProvider).favoritesFor(network.host)
           : const <String>[];
-      final autoJoin = <String>[];
-      for (final room in [...favorites, ...typed]) {
-        if (!autoJoin.any((r) => r.toLowerCase() == room.toLowerCase())) {
-          autoJoin.add(room);
-        }
-      }
-      var password = '';
-      if (account.isNotEmpty) {
-        password = single && _password.text.isNotEmpty
-            ? _password.text
-            : await repo.loadPassword(network.host, account) ?? '';
-      }
-      final useSasl = account.isNotEmpty && (single || password.isNotEmpty);
+      final login = await repo.credentialsFor(network.host);
       final serverPassword = await ref
           .read(customNetworksProvider.notifier)
           .password(network.host);
@@ -447,14 +365,14 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
         host: network.host,
         port: network.port,
         useTls: network.useTls,
-        nick: nick,
-        autoJoin: autoJoin,
-        username: _username.text,
-        realname: _realname.text,
+        nick: me.nick,
+        autoJoin: favorites,
+        username: me.username ?? '',
+        realname: me.realname ?? '',
         serverPassword: serverPassword,
-        sasl: useSasl
-            ? SaslCredentials(account: account, password: password)
-            : null,
+        sasl: login == null
+            ? null
+            : SaslCredentials(account: login.account, password: login.password),
       );
       unawaited(controller.connect(config));
     }
@@ -589,7 +507,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
             leading: Icon(Icons.bolt, color: tokens.onAccentSoft),
             title: Text('Continue on ${last.map((n) => n.name).join(' and ')}'),
             subtitle: Text(
-              lastFavorites.isEmpty || !_rejoinFavorites
+              lastFavorites.isEmpty || !(_saved?.rejoinFavorites ?? true)
                   ? 'as ${_saved!.nick}'
                   : 'as ${_saved!.nick} · rejoins '
                         '${lastFavorites.take(3).join(', ')}'
@@ -605,17 +523,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
         for (final row in yours)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: row),
       ],
-      if (wide) ...[addByAddress, const SizedBox(height: 8)],
-      ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        initiallyExpanded: _useAccount,
-        title: const Text('Advanced options'),
-        subtitle: const Text(
-          'Nickname, rooms to join, account login, chat history and calls',
-        ),
-        childrenPadding: const EdgeInsets.only(bottom: 12),
-        children: _advanced(),
-      ),
+      if (wide) addByAddress,
     ];
 
     Widget row(OutsideNetwork n) => _ListedNetworkRow(
@@ -690,6 +598,11 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
             icon: const Icon(Icons.palette_outlined),
             onPressed: () => context.push('/appearance'),
           ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
       body: SafeArea(
@@ -729,12 +642,10 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        ...left.take(left.length - 1),
+                        ...left,
                         ...directory,
                         const SizedBox(height: 4),
                         addByAddress,
-                        const SizedBox(height: 8),
-                        left.last,
                       ],
                     ),
                   ),
@@ -743,136 +654,6 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
       ),
     );
   }
-
-  /// Everything behind Advanced options.
-  List<Widget> _advanced() => [
-    const SizedBox(height: 4),
-    TextField(
-      controller: _nick,
-      autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'Nickname',
-        helperText:
-            'For networks you connect to directly. Letters, numbers and '
-            '_-[]{}|^, starting with a letter',
-        helperMaxLines: 2,
-        prefixIcon: Icon(Icons.person),
-        border: OutlineInputBorder(),
-      ),
-    ),
-    const SizedBox(height: 12),
-    TextField(
-      controller: _channels,
-      autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'Rooms to join (optional)',
-        hintText: '#linux, #chat',
-        prefixIcon: Icon(Icons.tag),
-        border: OutlineInputBorder(),
-      ),
-    ),
-    SwitchListTile.adaptive(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Rejoin my favorite rooms'),
-      subtitle: const Text('Star rooms in a chat or in Discover'),
-      value: _rejoinFavorites,
-      onChanged: (v) => setState(() => _rejoinFavorites = v),
-    ),
-    SwitchListTile.adaptive(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Log in with a registered account'),
-      value: _useAccount,
-      onChanged: (v) => setState(() => _useAccount = v),
-    ),
-    if (_useAccount) ...[
-      TextField(
-        controller: _account,
-        autocorrect: false,
-        decoration: const InputDecoration(
-          labelText: 'Account name',
-          border: OutlineInputBorder(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      TextField(
-        controller: _password,
-        obscureText: true,
-        decoration: const InputDecoration(
-          labelText: 'Password',
-          border: OutlineInputBorder(),
-        ),
-      ),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Remember password'),
-        subtitle: const Text('Kept in the device keychain'),
-        value: _rememberPassword,
-        onChanged: (v) => setState(() => _rememberPassword = v),
-      ),
-    ],
-    const SizedBox(height: 8),
-    TextField(
-      controller: _username,
-      autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'Username (optional)',
-        hintText: IrcClient.defaultUsername,
-        border: OutlineInputBorder(),
-      ),
-    ),
-    const SizedBox(height: 12),
-    TextField(
-      controller: _realname,
-      decoration: const InputDecoration(
-        labelText: 'Real name (optional, shown to others)',
-        hintText: IrcClient.defaultRealname,
-        border: OutlineInputBorder(),
-      ),
-    ),
-    SwitchListTile.adaptive(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Save chat history on this device'),
-      subtitle: const Text(
-        'Rooms and private chats keep their messages after you '
-        'disconnect or close the app',
-      ),
-      value: _saveHistory,
-      onChanged: (v) {
-        setState(() => _saveHistory = v);
-        unawaited(
-          ref.read(chatControllerProvider.notifier).setSaveHistory(enabled: v),
-        );
-      },
-    ),
-    const ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text('Camera and microphone'),
-      subtitle: Text('Allow them for voice and video calls'),
-    ),
-    const DeviceAccessHelp(),
-    Consumer(
-      builder: (context, ref, _) => SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Hide my IP address on calls'),
-        subtitle: const Text(
-          'Calls go through a relay, so the other person never '
-          'sees your IP address',
-        ),
-        value: ref.watch(callControllerProvider).relayOnly,
-        onChanged: (v) => unawaited(
-          ref.read(callControllerProvider.notifier).setRelayOnly(enabled: v),
-        ),
-      ),
-    ),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        icon: const Icon(Icons.delete_outline),
-        label: const Text('Delete saved history'),
-        onPressed: _confirmDeleteHistory,
-      ),
-    ),
-  ];
 }
 
 /// The app's name, mark and line at the top of the welcome screen.

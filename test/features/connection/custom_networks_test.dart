@@ -156,6 +156,8 @@ void main() {
     );
     await tester.pump();
     expect(find.widgetWithText(TextField, '7000'), findsOneWidget);
+    await tester.ensureVisible(find.text('Secure connection (TLS)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Secure connection (TLS)'));
     await tester.pump();
     expect(find.widgetWithText(TextField, '7000'), findsOneWidget);

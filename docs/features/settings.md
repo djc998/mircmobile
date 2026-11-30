@@ -3,9 +3,15 @@
 Available on iOS, Android and macOS. Phase 5 of the
 [IRCage UI redesign](../design/ui-redesign.md).
 
-Open **Settings** from **You**, or **IRCage → Settings…** (⌘,) on a Mac.
+Open **Settings** from **You**, the gear at top right of the Networks
+screen (before you connect too), or **IRCage → Settings…** (⌘,) on a Mac.
 Grouped lists, like the system settings:
 
+- **You:** your **Nickname**, **Username** and **Real name** on networks you
+  connect to directly (each opens a small dialog; the nickname is checked),
+  **Rejoin my favorite rooms**, and **Your networks** (the Networks screen,
+  where each network keeps its own account login). IRCage and Always on
+  networks use your IRCage account instead.
 - **Look:** Appearance (theme, accent, density, message font, text size;
   see [appearance.md](appearance.md)).
 - **Notifications** (iOS, Android, macOS): private messages and mentions
@@ -24,16 +30,18 @@ Grouped lists, like the system settings:
 - **About:** version, **Terms of use**, contact address and open-source
   licenses.
 
-The same history and call switches are still under the welcome screen's
-Advanced options.
 
 ## Code
 
 `lib/features/settings/presentation/settings_screen.dart` (route
-`/settings`).
+`/settings`; `_YouGroup`, `_TextPrompt`). Who you are is saved by
+`SavedConnectionRepository.saveIdentity`
+(`lib/features/connection/data/saved_connection.dart`).
 
 ## Tests
 
 `test/features/polish/polish_test.dart` (ignored people, muted chats);
 `test/features/notifications/notifications_test.dart` (Notifications);
-`test/accessibility/a11y_test.dart` (settings meets the guidelines).
+`test/accessibility/a11y_test.dart` (settings meets the guidelines);
+`test/features/discovery/discover_test.dart` (Settings from the Networks
+screen, setting the nickname).

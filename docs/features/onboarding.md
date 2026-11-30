@@ -16,11 +16,10 @@ welcome on top:
 - **Add by server address** for any other server or bouncer
   ([custom-networks.md](custom-networks.md)).
 
-Everything else is behind **Advanced options**: nickname, rooms to join,
-rejoin favorites, account login (account name, password, remember
-password), username, real name, saving chat history, camera and microphone
-access, hiding your IP on calls, and deleting saved history. It opens by
-itself when you log in with an account.
+There are no advanced options here: your nickname is asked for when you
+add a network (and kept in **Settings → You**, with username and real
+name), a network's account login is in its Add sheet and Edit form, and
+everything else is in **Settings**, the gear at top right.
 
 Returning users get **Continue on Libera.Chat as dennis** at the top, which
 reconnects every network that was open with its favorite rooms
@@ -39,7 +38,7 @@ panes.
 
 - Section titles are headings; each Add button is read as "Add EFnet".
 - On phones the whole page is built at once, so screen readers reach
-  Advanced options and every network without scrolling first.
+  every network without scrolling first.
 
 ## Code
 
@@ -52,7 +51,7 @@ panes.
 ## Tests
 
 - `test/features/discovery/discover_test.dart`: "welcome: IRCage, the
-  list to add from, advanced folded" and "step 3: Rooms home sends you to
+  list to add from, Settings" and "step 3: Rooms home sends you to
   Discover".
 - `test/features/chat_flow_test.dart`: connecting, rooms to join, account
-  login, rejoin favorites (through Advanced options).
+  login (in the Add sheet), rejoin favorites (Settings → You).
