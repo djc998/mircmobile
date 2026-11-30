@@ -10,6 +10,8 @@ import 'package:irc_client/core/ui/room_card.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
+
 class FakeTransport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
   final List<String> written = [];
@@ -49,9 +51,8 @@ Future<FakeTransport> launch(WidgetTester tester, Size size) async {
 }
 
 Future<void> connect(WidgetTester tester, FakeTransport transport) async {
-  await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-  await tester.ensureVisible(find.text('Libera.Chat'));
-  await tester.tap(find.text('Libera.Chat'));
+  await enterNick(tester, 'me');
+  await addNetwork(tester, 'Libera.Chat');
   await tester.pumpAndSettle();
   transport.incoming
     ..add(':s 001 me :Welcome')
@@ -68,7 +69,7 @@ void sendRooms(FakeTransport transport) => transport.incoming
   ..add(':s 323 me :End');
 
 void main() {
-  testWidgets('welcome: three steps, advanced options folded away', (
+  testWidgets('welcome: IRCage, the list to add from, advanced folded', (
     tester,
   ) async {
     await launch(tester, const Size(390, 1400));
@@ -77,16 +78,16 @@ void main() {
       find.text('Chat rooms, the way they used to be. Only better.'),
       findsOneWidget,
     );
-    expect(find.text('Pick a nickname'), findsOneWidget);
-    expect(find.text('Choose a network'), findsOneWidget);
-    expect(find.text('Find your first room'), findsOneWidget);
-    final handle = tester.ensureSemantics();
-    expect(find.bySemanticsLabel('Step 3'), findsOneWidget);
-    handle.dispose();
+    expect(find.text('Chat on IRCage'), findsOneWidget);
+    expect(find.text('Add a network'), findsOneWidget);
+    expect(find.text('Add by server address'), findsOneWidget);
+    // Nothing added yet.
+    expect(find.text('Your networks'), findsNothing);
     expect(
       find.widgetWithText(TextField, 'Rooms to join (optional)'),
       findsNothing,
     );
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Advanced options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Advanced options'));

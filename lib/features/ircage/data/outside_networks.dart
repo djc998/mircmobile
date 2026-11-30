@@ -1,8 +1,8 @@
-/// The outside networks IRCage's bouncer can keep you on (DALnet, EFnet,
-/// Undernet...), as the IRCage service lists them
-/// (`push.ircage.com/v1/bouncer/networks`, from `server/soju/networks.json`).
-/// Kept on the server so a server or certificate can change without an app
-/// update.
+/// The IRC networks the app lists to add (about 80, largest first), and
+/// that IRCage's bouncer can keep you on, as the IRCage service lists them
+/// (`push.ircage.com/v1/bouncer/networks`, from `server/soju/networks.json`;
+/// docs/features/networks.md). Kept on the server so a server or
+/// certificate can change without an app update.
 library;
 
 import 'dart:async';
@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:irc_client/core/irc/networks.dart';
 
 /// One network the bouncer offers.
 class OutsideNetwork {
@@ -21,7 +22,21 @@ class OutsideNetwork {
     this.description = '',
     this.ipv6 = false,
     this.certfp,
+    this.alwaysOn = true,
+    this.adult = false,
+    this.users,
   });
+
+  /// A built-in network, for when the list can't be fetched: Direct only,
+  /// since the bouncer's servers for it aren't known.
+  factory OutsideNetwork.builtIn(IrcNetwork n) => OutsideNetwork(
+    id: n.host.toLowerCase().replaceAll(RegExp('[^a-z0-9-]'), '-'),
+    name: n.name,
+    addr: '${n.useTls ? 'ircs' : 'irc+insecure'}://${n.host}:${n.port}',
+    tls: n.useTls,
+    description: n.description,
+    alwaysOn: false,
+  );
 
   /// Null when [json] isn't a valid entry.
   static OutsideNetwork? fromJson(Object? json) {
@@ -57,6 +72,12 @@ class OutsideNetwork {
           : '',
       ipv6: json['ipv6'] == true,
       certfp: certfp as String?,
+      alwaysOn: json['alwaysOn'] != false,
+      adult: json['adult'] == true,
+      users: switch (json['users']) {
+        final int n when n >= 0 => n,
+        _ => null,
+      },
     );
   }
 
@@ -77,9 +98,48 @@ class OutsideNetwork {
   /// The pinned certificate (SHA-512) of a self-signed server.
   final String? certfp;
 
+  /// Whether the bouncer can keep you on it (false for networks whose
+  /// servers each have their own self-signed certificate).
+  final bool alwaysOn;
+
+  /// Whether most of its people are in adult rooms (hidden with Hide adult
+  /// rooms).
+  final bool adult;
+
+  /// How many people were on it at the last count, or null.
+  final int? users;
+
   /// The server's host name.
   String get host => Uri.parse(addr.replaceFirst('+insecure', '')).host;
+
+  /// The server's port.
+  int get port => Uri.parse(addr.replaceFirst('+insecure', '')).port;
+
+  /// What the app connects to directly: the built-in network of the same
+  /// name when there is one (its server suits every device, and favorites
+  /// and services are kept by it), or this network's own server.
+  IrcNetwork get direct {
+    for (final n in builtInNetworks) {
+      if (n.name.toLowerCase() == name.toLowerCase()) return n;
+    }
+    return IrcNetwork(
+      name: name,
+      host: host,
+      port: port,
+      useTls: tls,
+      description: description,
+    );
+  }
 }
+
+/// [users] as people read it: "31k people", "940 people".
+String describeUsers(int? users) => switch (users) {
+  null => '',
+  1 => '1 person',
+  final n when n >= 10000 => '${(n / 1000).round()}k people',
+  final n when n >= 1000 => '${(n / 1000).toStringAsFixed(1)}k people',
+  final n => '$n people',
+};
 
 class OutsideNetworksService {
   OutsideNetworksService({http.Client? client, Uri? service})
@@ -114,8 +174,15 @@ final outsideNetworksServiceProvider = Provider<OutsideNetworksService>((ref) {
   return service;
 });
 
-/// The list, fetched once per screen visit (the screen refreshes it).
+/// The list, fetched once per screen visit (the screen refreshes it). When
+/// it can't be fetched, the built-in networks, Direct only.
 final FutureProvider<List<OutsideNetwork>> outsideNetworksProvider =
-    FutureProvider.autoDispose<List<OutsideNetwork>>(
-      (ref) => ref.watch(outsideNetworksServiceProvider).fetch(),
-    );
+    FutureProvider.autoDispose<List<OutsideNetwork>>((ref) async {
+      try {
+        final list = await ref.watch(outsideNetworksServiceProvider).fetch();
+        if (list.isNotEmpty) return list;
+      } on Object {
+        // Offline, or the service is down: the built-in list below.
+      }
+      return [for (final n in builtInNetworks) OutsideNetwork.builtIn(n)];
+    });

@@ -7,6 +7,8 @@ import 'package:irc_client/core/irc/irc_transport.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
+
 class FakeTransport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
   final List<String> written = [];
@@ -54,9 +56,8 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-    await tester.ensureVisible(find.text('Libera.Chat'));
-    await tester.tap(find.text('Libera.Chat'));
+    await enterNick(tester, 'me');
+    await addNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming
       ..add(':s 001 me :Welcome')

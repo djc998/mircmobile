@@ -23,6 +23,8 @@ import 'package:irc_client/features/pictures/domain/picture_link.dart';
 import 'package:irc_client/features/pictures/presentation/picture_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/networks_screen.dart';
+
 class FakeTransport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
   final List<String> written = [];
@@ -52,22 +54,17 @@ Finder chatText(String text) => find.descendant(
   matching: find.textContaining(text, findRichText: true),
 );
 
-/// Opens Advanced options on the welcome screen.
+/// Opens Advanced options on the welcome screen (unless it's open).
 Future<void> openAdvanced(WidgetTester tester) async {
+  if (find.text('Rooms to join (optional)').evaluate().isNotEmpty) return;
   await tester.ensureVisible(find.text('Advanced options'));
   await tester.tap(find.text('Advanced options'));
   await tester.pumpAndSettle();
 }
 
-/// Taps a network on the welcome screen, scrolling to it first.
-Future<void> tapNetwork(WidgetTester tester, String name) async {
-  // A focused field would scroll itself back into view.
-  FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text(name).first);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(name).first);
-}
+/// Adds a network from the list on the Networks screen, Direct.
+Future<void> tapNetwork(WidgetTester tester, String name) =>
+    addNetwork(tester, name);
 
 /// Picks a place on the rail (small tablets) or tab bar (phones).
 Future<void> showTab(WidgetTester tester, String label) async {
@@ -107,8 +104,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Choose a network'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    expect(find.text('Add a network'), findsOneWidget);
+    await enterNick(tester, 'me');
     await openAdvanced(tester);
     await tester.enterText(
       find.widgetWithText(TextField, 'Rooms to join (optional)'),
@@ -166,7 +163,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'OFTC');
     await tester.pumpAndSettle();
     transport.incoming
@@ -274,7 +271,7 @@ void main() {
     // First launch: log in with an account and join two rooms.
     await launch();
     expect(find.textContaining('Continue on'), findsNothing);
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await openAdvanced(tester);
     await tester.ensureVisible(find.text('Log in with a registered account'));
     await tester.tap(find.text('Log in with a registered account'));
@@ -383,9 +380,8 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-    await tester.tap(find.text('EFnet'));
-    await tester.pumpAndSettle();
+    await enterNick(tester, 'me');
+    await addNetwork(tester, 'EFnet');
 
     expect(find.textContaining('self-signed'), findsWidgets);
     expect(find.textContaining('AB:CD:EF'), findsOneWidget);
@@ -433,7 +429,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'OFTC');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -469,7 +465,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming
@@ -525,7 +521,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming
@@ -579,7 +575,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await openAdvanced(tester);
     await tester.tap(
       find.widgetWithText(SwitchListTile, 'Rejoin my favorite rooms'),
@@ -599,7 +595,9 @@ void main() {
     await tester.tap(find.text('Add a network'));
     await tester.pumpAndSettle();
     expect(find.text('Add a network'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Connected'), findsOneWidget);
+    // Libera.Chat is in Your networks, connected, Direct.
+    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Direct'), findsOneWidget);
     await tapNetwork(tester, 'OFTC');
     await tester.pumpAndSettle();
     final oftc = transports['irc.oftc.net']!;
@@ -720,7 +718,7 @@ void main() {
     }
 
     await launch();
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming
@@ -803,7 +801,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming.add(':s 001 me :Welcome');
@@ -855,7 +853,7 @@ void main() {
     // The settings sheet is long now; scroll to the invite box.
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Invite'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'bob');
+    await enterNick(tester, 'bob');
     await tester.tap(find.widgetWithText(FilledButton, 'Invite'));
     // Opening the settings also asked for the ban list, so flood control
     // may hold this line back for a moment.
@@ -921,7 +919,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming
@@ -1052,7 +1050,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming
@@ -1175,7 +1173,7 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+    await enterNick(tester, 'me');
     await tapNetwork(tester, 'Libera.Chat');
     await tester.pumpAndSettle();
     transport.incoming

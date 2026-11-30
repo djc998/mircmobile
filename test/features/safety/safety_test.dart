@@ -19,6 +19,8 @@ import 'package:irc_client/features/safety/application/safety_controller.dart';
 import 'package:irc_client/features/settings/presentation/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
+
 class _Transport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
 
@@ -66,9 +68,8 @@ Future<_Transport> _inRoom(
       child: const IrcApp(),
     ),
   );
-  await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-  await tester.ensureVisible(find.text('Libera.Chat'));
-  await tester.tap(find.text('Libera.Chat'));
+  await enterNick(tester, 'me');
+  await addNetwork(tester, 'Libera.Chat');
   await tester.pumpAndSettle();
   transport.incoming
     ..add(':s 001 me :Welcome')

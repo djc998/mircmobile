@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:irc_client/core/irc/networks.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/features/connection/data/custom_networks.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,15 +103,6 @@ class _CustomNetworkFormState extends ConsumerState<_CustomNetworkForm> {
     if (parsed == null || _portError != null) return;
     final controller = ref.read(customNetworksProvider.notifier);
     final editing = widget.editing;
-    final clash = builtInNetworks.any(
-      (n) => n.host.toLowerCase() == parsed.host.toLowerCase(),
-    );
-    if (clash) {
-      setState(
-        () => _serverError = 'That network is already in the list above',
-      );
-      return;
-    }
     final network = CustomNetwork(
       host: parsed.host,
       name: _name.text.trim(),

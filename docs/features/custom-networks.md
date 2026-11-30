@@ -4,8 +4,8 @@ Available on iOS, Android and macOS (shared Flutter code).
 
 ## What the user sees
 
-Under the built-in networks on the welcome screen (and **Add a network**),
-**Add your own network** opens a form:
+On the Networks screen ([networks.md](networks.md)), **Add by server
+address** opens a form for a server that isn't in the list:
 
 - **Server address**, such as `irc.example.net`. Typing
   `irc.example.net:7000`, `irc.example.net:+7000` or an
@@ -21,19 +21,18 @@ Under the built-in networks on the welcome screen (and **Add a network**),
   keychain, never in the settings file.
 
 **Connect** saves the network and connects with the nickname and Advanced
-options above. Added networks appear under the built-in ones with a server
-icon, their address and port, and an **Edit** button that reopens the
-form with **Save**, **Save and connect** and **Remove**. Servers already in
-the built-in list can't be added again.
+options. It shows in **Your networks** as **Direct**, with a menu whose
+**Edit** reopens the form with **Save**, **Save and connect** and
+**Remove**. Networks added from the list Direct are saved the same way, so
+they can be edited too.
 
 The same form opens from chat, once connected: **Edit <network>** in the
 network's menu (You → the network's ⋮) and in its server messages' info
 sheet (tap the title). **Save and connect** reconnects with the change
 (a new server address closes the old one and opens the new);
 **Save** keeps it for the next connect; **Remove** forgets the network and
-closes it. Built-in networks and a bouncer's own networks have no Edit.
+closes it. A bouncer's own networks have no Edit.
 
-Added networks work like built-in ones: **Connect to all** includes them,
 **Continue** reconnects them next launch, and self-signed certificates get
 the same trust-once prompt. Rooms on them assume standard NickServ and
 ChanServ.
@@ -49,13 +48,13 @@ ChanServ.
 - `lib/features/chat/presentation/edit_network.dart`: `canEditNetwork`,
   `editAddedNetwork` (used by `NetworkActions` and the server info sheet).
 - `lib/features/connection/presentation/network_picker_screen.dart`: lists
-  them, the Edit button on `_NetworkCard`, and `serverPassword` when
+  them in Your networks (`_YourNetworkRow`), and `serverPassword` when
   connecting.
 
 ## Tests
 
 `test/features/connection/custom_networks_test.dart`: address parsing,
 saving/editing/removing with the password, adding and connecting (port,
-TLS off, `PASS`), editing and removing from the list and from chat (a new
-port and password reconnect; built-in networks offer no Edit), and refusing a
-built-in network.
+TLS off, `PASS`), editing and removing from Your networks and from chat (a
+new port and password reconnect), and a network added from the list being
+editable from chat.

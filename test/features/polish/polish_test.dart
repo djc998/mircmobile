@@ -16,6 +16,8 @@ import 'package:irc_client/features/favorites/application/room_prefs_controller.
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
+
 class FakeTransport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
   final List<String> written = [];
@@ -55,9 +57,8 @@ Future<(FakeTransport, ProviderContainer)> start(
       child: const IrcApp(),
     ),
   );
-  await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-  await tester.ensureVisible(find.text('Libera.Chat'));
-  await tester.tap(find.text('Libera.Chat'));
+  await enterNick(tester, 'me');
+  await addNetwork(tester, 'Libera.Chat');
   await tester.pumpAndSettle();
   transport.incoming
     ..add(':s CAP * LS :away-notify')

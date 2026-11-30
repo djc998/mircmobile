@@ -39,9 +39,17 @@ enum ServicesKind {
 }
 
 /// Services for [host]; networks not in the list are assumed standard.
+/// Other servers of a built-in network count too (`ipv6.dal.net`, and
+/// `irc.underworld.no`, the EFnet server IRCage's bouncer uses).
 ServicesKind servicesFor(String host) {
+  final h = host.toLowerCase();
   for (final n in builtInNetworks) {
-    if (n.host.toLowerCase() == host.toLowerCase()) return n.services;
+    if (n.host.toLowerCase() == h) return n.services;
+  }
+  if (h == 'dal.net' || h.endsWith('.dal.net')) return ServicesKind.dalnet;
+  if (h.endsWith('.undernet.org')) return ServicesKind.undernet;
+  if (h.endsWith('.efnet.org') || h == 'irc.underworld.no') {
+    return ServicesKind.none;
   }
   return ServicesKind.standard;
 }

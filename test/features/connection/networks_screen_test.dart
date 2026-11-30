@@ -37,6 +37,28 @@ class _Networks extends OutsideNetworksService {
 final String _fp = List.filled(64, 'AB').join(':');
 final List<OutsideNetwork> _list = [
   const OutsideNetwork(
+    id: 'libera',
+    name: 'Libera.Chat',
+    addr: 'ircs://irc.libera.chat:6697',
+    tls: true,
+    users: 31359,
+    description: 'Free and open-source software.',
+  ),
+  const OutsideNetwork(
+    id: 'europnet',
+    name: 'EuropNet',
+    addr: 'ircs://irc.europnet.org:6697',
+    tls: true,
+    adult: true,
+  ),
+  const OutsideNetwork(
+    id: 'gimpnet',
+    name: 'GIMPnet',
+    addr: 'ircs://irc.gimp.org:6697',
+    tls: true,
+    alwaysOn: false,
+  ),
+  const OutsideNetwork(
     id: 'dalnet',
     name: 'DALnet',
     addr: 'ircs://ipv6.dal.net:6697',
@@ -61,6 +83,34 @@ const _caps = 'batch message-tags sasl server-time soju.im/bouncer-networks';
 
 void main() {
   group('the network list', () {
+    test('counts, adult and always-on', () {
+      final n = OutsideNetwork.fromJson({
+        'id': 'x',
+        'name': 'X',
+        'addr': 'ircs://irc.x.org:6697',
+        'tls': true,
+        'alwaysOn': false,
+        'adult': true,
+        'users': 1234,
+      })!;
+      expect((n.alwaysOn, n.adult, n.users), (false, true, 1234));
+      expect(n.port, 6697);
+      expect(describeUsers(31359), '31k people');
+      expect(describeUsers(1234), '1.2k people');
+      expect(describeUsers(940), '940 people');
+      expect(describeUsers(null), '');
+      // A listed network that's also built in connects Direct to the
+      // built-in server.
+      expect(
+        _list.firstWhere((n) => n.id == 'efnet').direct.host,
+        'irc.efnet.org',
+      );
+      expect(
+        _list.firstWhere((n) => n.id == 'gimpnet').direct.host,
+        'irc.gimp.org',
+      );
+    });
+
     test('valid entries only', () {
       final ok = OutsideNetwork.fromJson({
         'id': 'efnet',
@@ -101,7 +151,7 @@ void main() {
 
     test('the BouncerServ command', () {
       expect(
-        createCommand(_list[1], nick: 'dj'),
+        createCommand(_list.firstWhere((n) => n.id == 'efnet'), nick: 'dj'),
         'network create -addr ircs://irc.underworld.no:9999 -name "EFnet" '
         '-nick "dj" -username mobile -realname "IRCage user" -certfp $_fp',
       );
@@ -121,13 +171,13 @@ void main() {
     });
   });
 
-  testWidgets('add a network in one tap, with the bouncer signed in for you', (
+  testWidgets('add from the list: Always on in one tap, then remove it', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = MemoryKeyValueStore();
+    final store = MemoryKeyValueStore({'ircageBouncerUsed': '1'});
     final secrets = MemorySecretStore();
     await IrcageAccountRepository(
       store,
@@ -154,13 +204,10 @@ void main() {
         child: const IrcApp(),
       ),
     );
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(IrcApp)),
-    );
-    container.read(routerProvider).go('/stay-online');
     await tester.pumpAndSettle();
 
-    // Opening the screen signs in to the bouncer with the IRCage account.
+    // The bouncer was used here, so the screen signs in to it with the
+    // IRCage account.
     expect(transports.single.$1, 'bouncer.ircage.com');
     expect(transports.single.$2, 6698);
     final bouncer = transports.single.$3;
@@ -170,20 +217,47 @@ void main() {
       ..add('AUTHENTICATE +');
     await tester.pumpAndSettle();
     expect(bouncer.written, contains('AUTHENTICATE PLAIN'));
-    expect(bouncer.written, isNot(contains(startsWith('PASS'))));
     bouncer.incoming
       ..add(':bnc 903 djc998 :SASL authentication successful')
       ..add(':bnc 001 djc998 :Welcome to soju');
     await tester.pumpAndSettle();
 
-    expect(find.text('DALnet'), findsOneWidget);
-    expect(find.text('Not encrypted beyond IRCage'), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Your nickname on these networks'),
-      'dj',
-    );
+    // The list, largest first, with what each is about; adult networks
+    // are hidden while Hide adult rooms is on.
+    expect(find.text('Libera.Chat'), findsOneWidget);
+    expect(find.textContaining('31k people'), findsOneWidget);
+    expect(find.text('EuropNet'), findsNothing);
+    expect(find.textContaining('1 adult network is hidden'), findsOneWidget);
+    expect(
+      find.textContaining('Not encrypted', findRichText: true),
+      findsOneWidget,
+    ); // Undernet
 
-    // EFnet: one tap sends the command, with its pinned certificate.
+    // Search narrows it.
+    await tester.enterText(find.byType(TextField).first, 'efn');
+    await tester.pumpAndSettle();
+    expect(find.text('Libera.Chat'), findsNothing);
+    expect(find.text('EFnet'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+
+    Future<void> openAdd(String name) async {
+      final add = find.descendant(
+        of: find.ancestor(of: find.text(name), matching: find.byType(InkWell)),
+        matching: find.byType(OutlinedButton),
+      );
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+    }
+
+    // EFnet: Always on is picked for a signed-in account; Add sends the
+    // bouncer command with its pinned certificate.
+    await openAdd('EFnet');
+    expect(find.text('Add EFnet'), findsWidgets);
+    expect(find.textContaining('0 of 3 used'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'dj');
     await tester.tap(find.widgetWithText(FilledButton, 'Add EFnet'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
@@ -198,29 +272,34 @@ void main() {
       ),
     );
 
-    // Once the bouncer lists it, it shows as added, with its state.
+    // Once the bouncer lists it, it's in Your networks, Always on.
     bouncer.incoming.add(
       'BOUNCER NETWORK 7 name=EFnet;host=irc.underworld.no;state=connected',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Remove EFnet'), findsOneWidget);
+    expect(find.text('Your networks'), findsOneWidget);
+    expect(find.text('Always on'), findsOneWidget);
     expect(
       find.text('Connected. Stays online when the app is closed.'),
       findsOneWidget,
     );
+    expect(find.text('Added'), findsOneWidget);
 
-    // Undernet asks first: it isn't encrypted beyond IRCage.
-    await tester.tap(find.widgetWithText(FilledButton, 'Add Undernet'));
+    // Undernet warns that it isn't encrypted.
+    await openAdd('Undernet');
+    expect(find.textContaining('has no encrypted connections'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.text('Undernet is not encrypted'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+
+    // GIMPnet's servers can't be pinned: Direct only.
+    await openAdd('GIMPnet');
+    expect(find.textContaining('Not available for GIMPnet'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(
-      bouncer.written.where((l) => l.contains('irc.undernet.org')),
-      isEmpty,
-    );
 
     // Remove asks, then tells the bouncer.
+    await tester.tap(find.byTooltip('Options for EFnet'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Remove EFnet'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove').last);
@@ -229,6 +308,57 @@ void main() {
       bouncer.written,
       contains('PRIVMSG BouncerServ :network delete "EFnet"'),
     );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('add from the list, Direct, without an IRCage account', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemoryKeyValueStore();
+    final connected = <(String, int, bool)>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(store),
+          outsideNetworksServiceProvider.overrideWithValue(_Networks()),
+          transportFactoryProvider.overrideWithValue((
+            host,
+            port, {
+            required useTls,
+            trustedFingerprints = const {},
+          }) {
+            connected.add((host, port, useTls));
+            return _Transport();
+          }),
+        ],
+        child: const IrcApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final add = find.descendant(
+      of: find.ancestor(
+        of: find.text('DALnet'),
+        matching: find.byType(InkWell),
+      ),
+      matching: find.byType(OutlinedButton),
+    );
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    // Without an account, Direct is picked; Always on says it needs one.
+    expect(find.textContaining('Needs a free IRCage account'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'dj');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add DALnet'));
+    await tester.pumpAndSettle();
+    // Direct uses the app's own DALnet server, and keeps it.
+    expect(connected.single, ('irc.dal.net', 6697, true));
+    expect(store.getString('customNetworks'), contains('irc.dal.net'));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

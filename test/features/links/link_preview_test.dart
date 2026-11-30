@@ -12,7 +12,8 @@ import 'package:irc_client/core/links/open_link.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/links/data/link_media_service.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../../support/networks_screen.dart';
 
 class _Transport implements IrcTransport {
   final StreamController<String> incoming =
@@ -131,9 +132,8 @@ void main() {
           child: const IrcApp(),
         ),
       );
-      await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
-      await tester.ensureVisible(find.text('Libera.Chat'));
-      await tester.tap(find.text('Libera.Chat'));
+      await enterNick(tester, 'me');
+      await addNetwork(tester, 'Libera.Chat');
       await tester.pumpAndSettle();
       transport.incoming
         ..add(':s 001 me :Welcome')

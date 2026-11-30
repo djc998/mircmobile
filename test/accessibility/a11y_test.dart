@@ -10,6 +10,8 @@ import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/networks_screen.dart';
+
 class FakeTransport implements IrcTransport {
   final StreamController<String> incoming = StreamController<String>();
 
@@ -73,13 +75,12 @@ Future<FakeTransport> launch(
 }
 
 Future<void> connect(WidgetTester tester, FakeTransport t) async {
-  await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'me');
+  await enterNick(tester, 'me');
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Libera.Chat'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('Libera.Chat'));
-  await tester.tap(find.text('Libera.Chat'));
+  await addNetwork(tester, 'Libera.Chat');
   await tester.pumpAndSettle();
   t.incoming
     ..add(':s 001 me :Welcome')
