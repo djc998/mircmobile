@@ -6,7 +6,15 @@
 // install.sh never overwrites, and win over the list's.
 //
 //   GET /v1/bouncer/networks -> 200 {"networks": [{"id", "name",
-//       "description", "addr", "tls", "ipv6", "certfp"}]}
+//       "description", "addr", "tls", "ipv6", "certfp", "alwaysOn",
+//       "adult", "users"}]}
+//
+// It's also the app's list of networks to add (docs/features/networks.md):
+// `alwaysOn` false is a network the bouncer can't keep you on (servers with
+// a self-signed certificate each), `adult` one the app hides with Hide
+// adult rooms, and `users` the last count (null when unknown), largest
+// first. Counts refreshed on the server (`ircage-bouncer-networks count`)
+// are kept apart too, and win over the list's snapshot.
 //
 // `addr` is what soju's `network create -addr` takes: ircs://host:port, or
 // irc+insecure://host:port for a network without TLS.
@@ -18,17 +26,14 @@ const CERTFP = /^([0-9A-F]{2}:){63}[0-9A-F]{2}$/;
 
 /**
  * The networks in [listText] (networks.json) with [pinsText]'s fingerprints
- * ({"efnet": "AB:CD:..."}) applied. Throws when the list isn't valid; a
- * broken pins file is ignored (the list's own fingerprints still apply).
+ * ({"efnet": "AB:CD:..."}) and [countsText]'s user counts ({"efnet": 8371})
+ * applied, largest first. Throws when the list isn't valid; a broken pins
+ * or counts file is ignored (the list's own values still apply).
  */
-export function readNetworks(listText, pinsText = '') {
+export function readNetworks(listText, pinsText = '', countsText = '') {
   const list = JSON.parse(listText);
-  let pins = {};
-  try {
-    pins = pinsText ? JSON.parse(pinsText) : {};
-  } catch {
-    pins = {};
-  }
+  const pins = parseOr(pinsText);
+  const counts = parseOr(countsText);
   if (!Array.isArray(list?.networks)) throw new Error('networks.json: no "networks" list');
   const seen = new Set();
   return list.networks.map((n, i) => {
@@ -46,6 +51,14 @@ export function readNetworks(listText, pinsText = '') {
     if (certfp !== null && (!n.tls || !CERTFP.test(certfp))) {
       throw new Error(`${where}: certfp must be a SHA-512 fingerprint, and only with TLS`);
     }
+    if (n.alwaysOn !== undefined && typeof n.alwaysOn !== 'boolean') {
+      throw new Error(`${where}: alwaysOn must be true or false`);
+    }
+    const alwaysOn = n.alwaysOn !== false;
+    if (!alwaysOn && certfp !== null) {
+      throw new Error(`${where}: a pinned network is always-on`);
+    }
+    const users = [counts[n.id], n.users].find((u) => Number.isInteger(u) && u >= 0) ?? null;
     return {
       id: n.id,
       name: n.name,
@@ -56,8 +69,20 @@ export function readNetworks(listText, pinsText = '') {
       tls: n.tls,
       ipv6: n.ipv6 === true,
       certfp,
+      alwaysOn,
+      adult: n.adult === true,
+      users,
     };
-  });
+  }).sort((a, b) => (b.users ?? -1) - (a.users ?? -1));
+}
+
+function parseOr(text) {
+  try {
+    const value = text ? JSON.parse(text) : {};
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -77,15 +102,20 @@ export function createNetworkList(load) {
     }
     return json(
       {
-        networks: networks.map(({ id, name, description, addr, tls, ipv6, certfp }) => ({
-          id,
-          name,
-          description,
-          addr,
-          tls,
-          ipv6,
-          certfp,
-        })),
+        networks: networks.map(
+          ({ id, name, description, addr, tls, ipv6, certfp, alwaysOn, adult, users }) => ({
+            id,
+            name,
+            description,
+            addr,
+            tls,
+            ipv6,
+            certfp,
+            alwaysOn,
+            adult,
+            users,
+          }),
+        ),
       },
       200,
       { 'cache-control': 'max-age=600' },

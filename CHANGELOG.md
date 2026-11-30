@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **A list of about 80 IRC networks** on the IRCage service, largest first,
+  each checked to answer on its own server: TLS where the network has it,
+  a pinned certificate for self-signed ones that the bouncer can use, and
+  networks with mostly adult rooms flagged so Hide adult rooms can hide
+  them. User counts refresh weekly on the server; the daily check emails
+  only problems seen twice in a row (`server/soju/networks.json`,
+  docs/features/networks.md). The server needs `install.sh` run again.
 - **Stay online on other networks** (iOS, Android, macOS; IRCage testers
   for now). Settings → IRCage account → Stay online on other networks:
   tap **Add DALnet** (or EFnet, or Undernet) and IRCage's bouncer keeps you

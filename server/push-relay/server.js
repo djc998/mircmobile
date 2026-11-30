@@ -15,6 +15,7 @@
 //                     (/etc/ircage-push/bouncer-testers; docs/bouncer-trial.md)
 //   BOUNCER_NETWORKS  the outside networks offered (/opt/ircage-push/bouncer-networks.json)
 //   BOUNCER_PINS      fingerprints re-pinned since (/etc/ircage-push/bouncer-pins.json)
+//   NETWORK_USERS     user counts refreshed since (/etc/ircage-push/network-users.json)
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -49,9 +50,11 @@ const handle = createRelay({
   accountHelp: createAccountHelp({ ask: (command) => askNickServ(command, irc) }),
   networkList: createNetworkList(() => {
     const pins = env.BOUNCER_PINS ?? '/etc/ircage-push/bouncer-pins.json';
+    const counts = env.NETWORK_USERS ?? '/etc/ircage-push/network-users.json';
     return readNetworks(
       fs.readFileSync(env.BOUNCER_NETWORKS ?? '/opt/ircage-push/bouncer-networks.json', 'utf8'),
       fs.existsSync(pins) ? fs.readFileSync(pins, 'utf8') : '',
+      fs.existsSync(counts) ? fs.readFileSync(counts, 'utf8') : '',
     );
   }),
   vapidKeys: (env.VAPID_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
