@@ -22,6 +22,10 @@ test('the shipped list is valid', () => {
   // Largest first; adult networks are listed, flagged.
   assert.equal(networks[0].id, 'libera');
   assert.ok(networks.some((n) => n.adult));
+  // Every network says how to log in; never with a password in the clear.
+  assert.equal(networks.find((n) => n.id === 'libera').login, 'certificate');
+  assert.equal(networks.find((n) => n.id === 'dalnet').login, 'nickserv');
+  for (const n of networks.filter((x) => !x.tls)) assert.equal(n.login, 'none', n.id);
   // Self-signed and unpinned is direct only.
   for (const n of networks.filter((x) => !x.alwaysOn)) assert.equal(n.certfp, null, n.id);
   assert.equal(networks.find((n) => n.id === 'undernet').addr, 'irc+insecure://irc.undernet.org:6667');
@@ -71,6 +75,8 @@ test('a broken list is refused', () => {
     [{ ...plain, certfp: FP }],
     [{ ...efnet, alwaysOn: 'no' }],
     [{ ...efnet, alwaysOn: false }],
+    [{ ...efnet, login: 'magic' }],
+    [{ ...plain, login: 'password' }],
   ]) {
     assert.throws(() => readNetworks(list(bad)), JSON.stringify(bad));
   }
@@ -107,6 +113,7 @@ test('GET /v1/bouncer/networks', async () => {
     alwaysOn: true,
     adult: false,
     users: null,
+    login: 'none',
   });
   assert.equal(body.networks[0].host, undefined);
   assert.equal((await get('POST')).status, 404);

@@ -13,8 +13,9 @@ import 'package:material_ui/material_ui.dart';
 /// max-user-networks).
 const int maxAlwaysOn = 3;
 
-/// What the person chose: a nickname, Always on or Direct, and for Direct
-/// an optional login to a registered nickname (kept on the device only).
+/// What the person chose: a nickname, Always on or Direct, and an optional
+/// login to a registered nickname (Direct: kept on the device only; Always
+/// on: as the network allows, see [alwaysOnLoginNote]).
 typedef AddNetworkChoice = ({
   String nick,
   bool alwaysOn,
@@ -76,6 +77,23 @@ Future<AddNetworkChoice?> showAddNetworkSheet(
   );
 }
 
+/// What happens to a login on an Always on network, in plain words; null
+/// when the bouncer can't log in there.
+String? alwaysOnLoginNote(OutsideNetwork n) => switch (n.login) {
+  OutsideLogin.certificate =>
+    'IRCage links a certificate to your nickname, using your password '
+        "once. The password isn't kept.",
+  OutsideLogin.password || OutsideLogin.nickserv =>
+    'IRCage keeps this password on its server, to log you in while your '
+        "phone is off. It's deleted when you remove ${n.name}.",
+  OutsideLogin.none => null,
+};
+
+/// The note under "I have a registered nickname".
+String loginNote(OutsideNetwork n, {required bool alwaysOn}) => alwaysOn
+    ? alwaysOnLoginNote(n) ?? ''
+    : 'Logs in each time it connects. The password stays on this device.';
+
 /// From this width, the Networks screen uses two panes and Add a dialog.
 const double wideLayoutWidth = 900;
 
@@ -128,7 +146,8 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
       return;
     }
     ({String account, String password})? login;
-    if (!_alwaysOn && _registered) {
+    if (_registered &&
+        (!_alwaysOn || alwaysOnLoginNote(widget.network) != null)) {
       final account = _account.text.trim().isEmpty
           ? nick
           : _account.text.trim();
@@ -213,14 +232,11 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
               title: Text('Only while the app is open'),
               subtitle: Text('Connects straight from this device.'),
             ),
-            if (!_alwaysOn) ...[
+            if (!_alwaysOn || alwaysOnLoginNote(n) != null) ...[
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('I have a registered nickname'),
-                subtitle: const Text(
-                  'Logs in each time it connects. The password stays on '
-                  'this device.',
-                ),
+                subtitle: Text(loginNote(n, alwaysOn: _alwaysOn)),
                 value: _registered,
                 onChanged: (v) => setState(() => _registered = v),
               ),
@@ -254,10 +270,10 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
                 ),
                 const SizedBox(height: 8),
               ],
-            ] else
+            ] else if (n.tls)
               Text(
-                'To log in to a registered nickname here, log in once '
-                "it's connected.",
+                "IRCage can't log in to a registered nickname on "
+                '${n.name}; log in once it has connected.',
                 style: muted,
               ),
             if (!n.tls) ...[
@@ -285,4 +301,87 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
       ),
     );
   }
+}
+
+/// Asks for the login to a registered nickname on an Always on network
+/// already added: account (when it differs from [nick]) and password.
+Future<({String account, String password})?> showAlwaysOnLoginDialog(
+  BuildContext context, {
+  required OutsideNetwork network,
+  required String nick,
+}) => showDialog(
+  context: context,
+  builder: (_) => _LoginDialog(network: network, nick: nick),
+);
+
+class _LoginDialog extends StatefulWidget {
+  const _LoginDialog({required this.network, required this.nick});
+
+  final OutsideNetwork network;
+  final String nick;
+
+  @override
+  State<_LoginDialog> createState() => _LoginDialogState();
+}
+
+class _LoginDialogState extends State<_LoginDialog> {
+  final _account = TextEditingController();
+  final _password = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _account.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final account = _account.text.trim().isEmpty
+        ? widget.nick
+        : _account.text.trim();
+    if (_password.text.isEmpty) {
+      setState(() => _error = 'Enter the password for $account');
+      return;
+    }
+    Navigator.pop(context, (account: account, password: _password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Log in on ${widget.network.name}'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(alwaysOnLoginNote(widget.network) ?? ''),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _account,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            labelText: 'Account (optional)',
+            hintText: widget.nick,
+            helperText: 'When it differs from your nickname',
+          ),
+        ),
+        TextField(
+          controller: _password,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          onSubmitted: (_) => _done(),
+          decoration: InputDecoration(labelText: 'Password', errorText: _error),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(onPressed: _done, child: const Text('Log in')),
+    ],
+  );
 }

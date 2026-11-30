@@ -137,12 +137,19 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
       unawaited(context.push('/ircage?mode=signin'));
       return;
     }
-    await _addAlwaysOn(network, choice.nick);
+    await _addAlwaysOn(network, choice.nick, login: choice.login);
   }
 
-  Future<void> _addAlwaysOn(OutsideNetwork network, String nick) async {
+  Future<void> _addAlwaysOn(
+    OutsideNetwork network,
+    String nick, {
+    ({String account, String password})? login,
+  }) async {
     final result = await addOutsideNetwork(ref, network, nick: nick);
     if (!mounted) return;
+    if (result == AddResult.sent && login != null) {
+      unawaited(_logInAlwaysOn(network, nick, login));
+    }
     _say(switch (result) {
       AddResult.sent =>
         'Adding ${network.name}. It shows in Your networks once connected, '
@@ -152,6 +159,47 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
         "Couldn't reach IRCage's Always on service. It's in a trial for a "
             'few testers; if you are one, try again in a minute.',
     });
+  }
+
+  /// Sets up the login on an Always on network, telling how it went.
+  Future<void> _logInAlwaysOn(
+    OutsideNetwork network,
+    String nick,
+    ({String account, String password}) login,
+  ) async {
+    final result = await logInAlwaysOn(
+      ref,
+      network,
+      account: login.account,
+      password: login.password,
+      nick: nick,
+    );
+    if (!mounted) return;
+    _say(switch (result) {
+      AlwaysOnLogin.done when network.login == OutsideLogin.certificate =>
+        'Logged in to ${login.account} on ${network.name} and asked NickServ '
+            "to add IRCage's certificate. Its reply is in the NickServ chat "
+            'there.',
+      AlwaysOnLogin.done =>
+        'IRCage logs you in to ${login.account} on ${network.name} from now '
+            'on.',
+      AlwaysOnLogin.notReachable || AlwaysOnLogin.notConnected =>
+        "Couldn't set up the login on ${network.name} yet. Try again from "
+            "its menu once it's connected.",
+    });
+  }
+
+  /// Logs in to a registered nickname on an Always on network already
+  /// added.
+  Future<void> _askLogIn(BouncerNetwork b, OutsideNetwork listed) async {
+    final login = await showAlwaysOnLoginDialog(
+      context,
+      network: listed,
+      nick: b.attributes['nickname'] ?? _nickname,
+    );
+    if (login == null || !mounted) return;
+    _say('Setting up the login on ${listed.name}…');
+    await _logInAlwaysOn(listed, b.attributes['nickname'] ?? _nickname, login);
   }
 
   Future<void> _addDirect(OutsideNetwork network) async {
@@ -440,6 +488,12 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
           status: describeOutsideState(b),
           onTap: () => _openAlwaysOn(b),
           actions: [
+            if (_listed(b.name, b.host) case final l?
+                when l.login != OutsideLogin.none)
+              (
+                label: 'Log in to a registered nickname',
+                onSelected: () => unawaited(_askLogIn(b, l)),
+              ),
             if (_listed(b.name, b.host) != null)
               (
                 label: 'Only while the app is open',

@@ -26,6 +26,35 @@ from its menu in Your networks, and back.
 At most 3 networks. The bouncer reopens with IRCage on this device once
 it has been used; signing out of IRCage closes it too.
 
+## Logging in to a registered nickname
+
+In the Add sheet with **Stay online with IRCage**, **I have a registered
+nickname** asks for the account (when it differs) and password; for an
+Always on network already added, **Log in to a registered nickname** in its
+menu does the same. What IRCage does depends on the network's `login` in
+the list (docs/features/networks.md), surveyed from what each network
+offers:
+
+| login | Networks (Nov 30, 2026) | What happens | Password kept? |
+|---|---|---|---|
+| certificate | 40, e.g. Libera.Chat, hackint, freenode | `certfp generate`, reconnect, then once through the network's own connection `IDENTIFY` and `CERT ADD`; from then on soju logs in with SASL EXTERNAL | **No** (soju doesn't keep messages to NickServ) |
+| password | 13, e.g. EsperNet, Rizon | `sasl set-plain`, reconnect | Yes, on the server |
+| nickserv | 16, e.g. DALnet, OFTC | `-connect-command "PRIVMSG NickServ :IDENTIFY …"` | Yes, on the server |
+| none | 8: no services, or not encrypted | not offered | — |
+
+The sheet says which in one line. A password kept by the bouncer is in
+soju's database and the nightly backups (7 days); removing the network
+deletes it. Never offered without TLS.
+
+To check on the VM that a certificate link left no password behind, after
+adding Libera.Chat with a login:
+
+```bash
+sudo sqlite3 /var/lib/soju/main.db "SELECT name, sasl_mechanism FROM Network"
+```
+
+It should say `EXTERNAL` for Libera.Chat.
+
 ## How it works
 
 - The list comes from the IRCage service

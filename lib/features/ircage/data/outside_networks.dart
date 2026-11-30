@@ -12,6 +12,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:irc_client/core/irc/networks.dart';
 
+/// How IRCage's bouncer can log in to a registered nickname on a network.
+enum OutsideLogin {
+  /// SASL EXTERNAL: a certificate, linked to the nickname once with its
+  /// password, which isn't kept.
+  certificate,
+
+  /// SASL PLAIN: the bouncer keeps the password.
+  password,
+
+  /// No SASL: the bouncer keeps the password and sends NickServ IDENTIFY
+  /// after connecting.
+  nickserv,
+
+  /// No services it can log in to, or not encrypted.
+  none,
+}
+
 /// One network the bouncer offers.
 class OutsideNetwork {
   const OutsideNetwork({
@@ -25,6 +42,7 @@ class OutsideNetwork {
     this.alwaysOn = true,
     this.adult = false,
     this.users,
+    this.login = OutsideLogin.none,
   });
 
   /// A built-in network, for when the list can't be fetched: Direct only,
@@ -78,6 +96,13 @@ class OutsideNetwork {
         final int n when n >= 0 => n,
         _ => null,
       },
+      // Never a password in the clear: no login without TLS.
+      login: tls
+          ? OutsideLogin.values
+                    .where((l) => l.name == json['login'])
+                    .firstOrNull ??
+                OutsideLogin.none
+          : OutsideLogin.none,
     );
   }
 
@@ -108,6 +133,9 @@ class OutsideNetwork {
 
   /// How many people were on it at the last count, or null.
   final int? users;
+
+  /// How the bouncer can log in to a registered nickname there.
+  final OutsideLogin login;
 
   /// The server's host name.
   String get host => Uri.parse(addr.replaceFirst('+insecure', '')).host;
