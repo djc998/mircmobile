@@ -115,10 +115,35 @@ void main() {
       expect(isAdultRoom(_room('#lounge', '\x02XXX\x02 pics')), isTrue);
     });
 
+    test('inside run-together room names', () {
+      for (final name in [
+        '#roleplaysex',
+        '#SexChat',
+        '#hornyteens',
+        '#freeporn',
+        '#gaysex',
+        '#nudebeach',
+      ]) {
+        expect(isAdultRoom(_room(name)), isTrue, reason: name);
+      }
+    });
+
     test('not ordinary rooms', () {
       expect(isAdultRoom(_room('#linux', 'Linux help')), isFalse);
       expect(isAdultRoom(_room('#essex', 'Essex locals')), isFalse);
       expect(isAdultRoom(_room('#cybersecurity')), isFalse);
+      for (final name in [
+        '#middlesex',
+        '#sussex-uni',
+        '#bisexual',
+        '#asexuality',
+        '#transsexual-support',
+        '#adulting',
+      ]) {
+        expect(isAdultRoom(_room(name)), isFalse, reason: name);
+      }
+      // A topic is still whole words only.
+      expect(isAdultRoom(_room('#uk', 'Essex and Sussex chat')), isFalse);
     });
   });
 

@@ -20,7 +20,9 @@ the makers.
   Whole words only, so "class", "spicy" or "Scunthorpe" are untouched.
 - **Hide adult rooms** (Settings → Safety, and Discover → Filters; on by
   default): rooms whose name or topic mention sex, porn, NSFW, nudes,
-  18+ and similar are left out of Discover.
+  18+ and similar are left out of Discover. Room names are checked inside
+  run-together words too (`#roleplaysex`), except place names like Essex
+  and orientations like `#bisexual`; topics only on whole words.
 - **Report message:** long-press someone else's message (or the flag that
   shows on hover on a Mac), pick a reason, add details if you like. The
   message goes to the IRCage team for review and the sender is ignored.

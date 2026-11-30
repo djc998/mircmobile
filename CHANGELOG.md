@@ -54,6 +54,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   needs `install.sh` run again.
 
 ### Changed
+- **Hide adult rooms** now catches room names that run words together,
+  like `#roleplaysex` or `#hornychat`. Place names (Essex, Sussex) and
+  rooms for sexual orientations (`#bisexual`) still show.
 - IRCage passwords can't contain spaces (they never worked: the password is
   the last word of the sign-up command).
 

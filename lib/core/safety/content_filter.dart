@@ -3,7 +3,8 @@
 /// Safety), as the App Store asks of apps with user-generated content.
 ///
 /// Matching is on whole words, case-insensitive, so "class" or "assist"
-/// are left alone. The lists are short on purpose: slurs and the strongest
+/// are left alone. Room names are the exception (they run words
+/// together). The lists are short on purpose: slurs and the strongest
 /// swearing, not every rude word.
 library;
 
@@ -103,6 +104,39 @@ final RegExp _offensive = RegExp(
   unicode: true,
 );
 
+/// Adult words caught anywhere in a room name, since names run words
+/// together (`#roleplaysex`, `#hornychat`). "cyber" and "adult" stay
+/// whole-word only, for `#cybersecurity` and `#adulting`.
+const List<String> _adultInNames = [
+  'sex',
+  'porn',
+  'xxx',
+  'nsfw',
+  'nude',
+  'naked',
+  'hentai',
+  'fetish',
+  'kink',
+  'bdsm',
+  'horny',
+  'erotic',
+  'swinger',
+  'milf',
+];
+
+/// Ordinary words with "sex" inside: places, and orientations, so LGBT+
+/// rooms aren't hidden as adult.
+final RegExp _notAdultInNames = RegExp(
+  '(?:es|sus|middle|wes|uni)sex'
+  '|(?:bi|a|homo|hetero|pan|demi|trans|omni)sexual',
+  caseSensitive: false,
+);
+
+final RegExp _adultInName = RegExp(
+  _adultInNames.map(RegExp.escape).join('|'),
+  caseSensitive: false,
+);
+
 final RegExp _adult = RegExp(
   '(?<!$_wordChar)(?:${_adultWords.map(RegExp.escape).join('|')})'
   '(?!$_wordChar)',
@@ -120,10 +154,14 @@ String maskOffensive(String text) => text.replaceAllMapped(
 /// Whether [text] has a word [maskOffensive] would mask.
 bool hasOffensive(String text) => _offensive.hasMatch(text);
 
-/// Whether [room] looks like an adult room from its name or topic. Room
-/// names like `#sex` or `#nsfw-chat` split on `-`, `_` and `.` too.
+/// Whether [room] looks like an adult room from its name or topic. Names
+/// are checked inside run-together words too (`#roleplaysex`); topics on
+/// whole words.
 bool isAdultRoom(ChannelListEntry room) {
   final name = room.name.replaceAll(RegExp('^[#&]+'), '');
+  if (_adultInName.hasMatch(name.replaceAll(_notAdultInNames, ' '))) {
+    return true;
+  }
   final text =
       '${name.replaceAll(RegExp('[-_.]'), ' ')} '
       '${stripFormatting(room.topic)}';
