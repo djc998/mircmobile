@@ -124,10 +124,11 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
     final tokens = AppTokens.of(context);
     final n = widget.network;
     final muted = TypeScale.body.copyWith(color: tokens.textMuted);
-    final facts = [
+    final joined = [
       if (describeUsers(n.users) case final u when u.isNotEmpty) u,
       if (n.tls) 'encrypted' else 'not encrypted',
     ].join(' · ');
+    final facts = joined[0].toUpperCase() + joined.substring(1);
     final alwaysOnSubtitle =
         _unavailable ??
         (widget.signedIn

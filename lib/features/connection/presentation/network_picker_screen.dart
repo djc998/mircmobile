@@ -562,6 +562,15 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
           ),
     ];
 
+    final addByAddress = Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        icon: const Icon(Icons.add),
+        label: const Text('Add by server address'),
+        onPressed: _addOrEdit,
+      ),
+    );
+
     final left = <Widget>[
       if (!adding) ...[const _Hero(), const SizedBox(height: 24)],
       _IrcageCard(
@@ -596,15 +605,7 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
         for (final row in yours)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: row),
       ],
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add by server address'),
-          onPressed: _addOrEdit,
-        ),
-      ),
-      const SizedBox(height: 8),
+      if (wide) ...[addByAddress, const SizedBox(height: 8)],
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         initiallyExpanded: _useAccount,
@@ -730,7 +731,9 @@ class _NetworkPickerScreenState extends ConsumerState<NetworkPickerScreen> {
                       children: [
                         ...left.take(left.length - 1),
                         ...directory,
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 4),
+                        addByAddress,
+                        const SizedBox(height: 8),
                         left.last,
                       ],
                     ),

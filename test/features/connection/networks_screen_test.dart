@@ -364,6 +364,30 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('wide windows: two panes, the list as a grid', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          outsideNetworksServiceProvider.overrideWithValue(_Networks()),
+        ],
+        child: const IrcApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(VerticalDivider), findsOneWidget);
+    final ircage = tester.getTopLeft(find.text('Chat on IRCage'));
+    final libera = tester.getTopLeft(find.text('Libera.Chat'));
+    final dalnet = tester.getTopLeft(find.text('DALnet'));
+    // The list is to the right of IRCage, in more than one column.
+    expect(libera.dx, greaterThan(ircage.dx + 300));
+    expect(libera.dy, lessThan(ircage.dy + 200));
+    expect(dalnet.dx, isNot(libera.dx));
+    expect(tester.takeException(), isNull);
+  });
+
   test('plain-words states', () {
     String says(Map<String, String> a) =>
         describeOutsideState(BouncerNetwork(id: '1', attributes: a));
