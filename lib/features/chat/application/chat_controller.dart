@@ -275,6 +275,9 @@ class NetworkSession {
   /// Logged in to a services account (SASL succeeded).
   bool loggedIn = false;
 
+  /// How SASL went on this connection, for the NickServ fallback.
+  SaslOutcome saslOutcome = SaslOutcome.notAttempted;
+
   /// The app just came back to the foreground and is checking (or
   /// re-making) this connection; the chat shows "Reconnecting…".
   bool resuming = false;
@@ -1318,6 +1321,23 @@ class ChatController extends Notifier<ChatState> {
   }
 
   /// Logs in to the current nickname's account now (without reconnecting).
+  /// The network's account login, through NickServ, where the network has
+  /// no SASL (DALnet, older networks).
+  void _identifyWithoutSasl(NetworkSession session) {
+    final login = session.config.sasl;
+    if (login == null ||
+        session.saslOutcome != SaslOutcome.unavailable ||
+        !session.services.canRegisterNick) {
+      return;
+    }
+    final msg = session.services.identifyAs(
+      login.account,
+      login.password,
+      nick: session.nick,
+    );
+    session.client.sendRaw('PRIVMSG ${msg.target} :${msg.text}');
+  }
+
   void identifyNick(String password, {String? networkId}) {
     final session = _network(networkId);
     if (session == null || !session.services.canRegisterNick) return;
@@ -1979,6 +1999,7 @@ class ChatController extends Notifier<ChatState> {
           );
         }
         _catchUp(session);
+        _identifyWithoutSasl(session);
         if (!again) {
           unawaited(
             ref
@@ -1995,7 +2016,11 @@ class ChatController extends Notifier<ChatState> {
           _touch();
         }
       case SaslEvent(:final outcome):
-        session.loggedIn = outcome == SaslOutcome.success;
+        session
+          ..loggedIn = outcome == SaslOutcome.success
+          ..saslOutcome = outcome;
+        // Networks without SASL get NickServ instead, once registered.
+        if (outcome == SaslOutcome.unavailable) return;
         add(
           statusBuffer,
           ChatLine(

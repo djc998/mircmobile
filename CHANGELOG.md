@@ -61,6 +61,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   needs `install.sh` run again.
 
 ### Changed
+- **No more Advanced options** on the Networks screen. **Settings** is the
+  gear at top right (next to Appearance), and has a new **You** group:
+  nickname, username, real name and Rejoin my favorite rooms. Chat history
+  and call settings were already in Settings. Rooms to join is gone
+  (Discover and favorites do it).
+- **Each network keeps its own login.** Adding a network Direct offers **I
+  have a registered nickname** (account and password); the network's
+  **Edit** form has it too. The password stays in the device keychain. The
+  one login saved before moves to the network it was used on.
 - **One Networks screen** (iOS, Android, macOS) replaces the network
   picker and the Stay online page. IRCage is at the top, then **Your
   networks**, each marked **Always on** (IRCage's bouncer keeps you on it
@@ -70,12 +79,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   a network moves between the two from its menu. Networks with mostly
   adult rooms are hidden while **Hide adult rooms** is on. **Add by server
   address** is still there for anything else. Two panes on the Mac and
-  iPad. The nickname for Direct networks moved into Advanced options.
+  iPad.
 - **Hide adult rooms** now catches room names that run words together,
   like `#roleplaysex` or `#hornychat`. Place names (Essex, Sussex) and
   rooms for sexual orientations (`#bisexual`) still show.
 - IRCage passwords can't contain spaces (they never worked: the password is
   the last word of the sign-up command).
+
+### Fixed
+- Logging in to a registered nickname on networks without SASL (DALnet):
+  the app now sends NickServ `IDENTIFY` once connected, instead of nothing.
 
 ## [1.1.0] - 2026-11-28
 

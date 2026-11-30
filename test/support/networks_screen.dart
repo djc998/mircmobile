@@ -1,24 +1,32 @@
 /// Steps on the Networks screen that many tests share.
 library;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:irc_client/app/app.dart';
+import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Sets the nickname, under Advanced options.
+String? _nick;
+
+/// Sets your nickname, as Settings → You does, and the one [addNetwork]
+/// types in the Add sheet.
 Future<void> enterNick(WidgetTester tester, String nick) async {
-  final field = find.widgetWithText(TextField, 'Nickname');
-  if (field.evaluate().isEmpty) {
-    await tester.ensureVisible(find.text('Advanced options'));
-    await tester.tap(find.text('Advanced options'));
-    await tester.pumpAndSettle();
-  }
-  await tester.ensureVisible(field);
-  await tester.enterText(field, nick);
+  _nick = nick;
+  await ProviderScope.containerOf(tester.element(find.byType(IrcApp)))
+      .read(savedConnectionRepositoryProvider)
+      .saveIdentity(nick: nick);
 }
 
 /// Adds [name] from the list, Direct (only while the app is open), which
 /// connects to it with the nickname set.
-Future<void> addNetwork(WidgetTester tester, String name) async {
+/// With [account] and [password], it logs in to a registered nickname.
+Future<void> addNetwork(
+  WidgetTester tester,
+  String name, {
+  String? account,
+  String? password,
+}) async {
   // A focused field would scroll itself back into view.
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
@@ -30,11 +38,33 @@ Future<void> addNetwork(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.tap(row.first);
   await tester.pumpAndSettle();
+  if (_nick case final nick?) {
+    await tester.enterText(find.widgetWithText(TextField, 'Nickname'), nick);
+    await tester.pumpAndSettle();
+  }
   final direct = find.text('Only while the app is open');
   if (direct.evaluate().isNotEmpty) {
     await tester.ensureVisible(direct);
     await tester.pumpAndSettle();
     await tester.tap(direct);
+    await tester.pumpAndSettle();
+  }
+  if (password != null) {
+    final registered = find.text('I have a registered nickname');
+    await tester.ensureVisible(registered);
+    await tester.pumpAndSettle();
+    await tester.tap(registered);
+    await tester.pumpAndSettle();
+    if (account != null) {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Account (optional)'),
+        account,
+      );
+    }
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      password,
+    );
     await tester.pumpAndSettle();
   }
   final add = find.widgetWithText(FilledButton, 'Add $name');

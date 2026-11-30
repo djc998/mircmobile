@@ -39,6 +39,14 @@ class NetworkServices {
   ServiceMessage identify(String password) =>
       (target: nickServ, text: 'IDENTIFY $password');
 
+  /// Logs in to [account] (another nickname's account where the network
+  /// allows it; DALnet only logs in the current nickname).
+  ServiceMessage identifyAs(String account, String password, {String? nick}) =>
+      kind == ServicesKind.dalnet ||
+          (nick != null && nick.toLowerCase() == account.toLowerCase())
+      ? identify(password)
+      : (target: nickServ, text: 'IDENTIFY $account $password');
+
   /// Registers [channel] to the logged-in account, so it is kept even when
   /// empty and the owner always gets operator status back.
   ServiceMessage registerRoom(

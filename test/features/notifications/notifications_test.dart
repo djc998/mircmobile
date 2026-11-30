@@ -260,6 +260,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('NOTIFICATIONS'), findsOneWidget);
     expect(find.text('Private messages and mentions'), findsOneWidget);
+    await tester.ensureVisible(find.text('Stay connected in the background'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Stay connected in the background'));
     await tester.pumpAndSettle();
     expect(container.read(notificationSettingsProvider).stayConnected, isTrue);

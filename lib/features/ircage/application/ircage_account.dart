@@ -131,8 +131,7 @@ Future<void> openIrcage(WidgetRef ref, IrcageCredentials c) async {
       networkHost: last?.networkHost.isNotEmpty ?? false
           ? last!.networkHost
           : ircageNetwork.host,
-      account: last?.account,
-      rememberPassword: last?.rememberPassword ?? true,
+      logins: last?.logins ?? const {},
       rejoinFavorites: last?.rejoinFavorites ?? true,
       username: last?.username,
       realname: last?.realname,

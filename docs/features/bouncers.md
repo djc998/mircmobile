@@ -12,8 +12,8 @@ supports its bouncer-networks extension, the same way soju's own clients
 
 ### Setting it up
 
-1. **Advanced options → Username:** your soju username.
-2. **Add your own network:** the bouncer's address and port, TLS as your
+1. **Settings → You → Username:** your soju username.
+2. **Add by server address:** the bouncer's address and port, TLS as your
    bouncer is set up, and your soju password as the **Server password**.
 3. **Connect.**
 

@@ -313,18 +313,21 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('add from the list, Direct, without an IRCage account', (
+  testWidgets('add from the list, Direct, with a login, no IRCage account', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final store = MemoryKeyValueStore();
+    final secrets = MemorySecretStore();
     final connected = <(String, int, bool)>[];
+    final transport = _Transport();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           keyValueStoreProvider.overrideWithValue(store),
+          secretStoreProvider.overrideWithValue(secrets),
           outsideNetworksServiceProvider.overrideWithValue(_Networks()),
           transportFactoryProvider.overrideWithValue((
             host,
@@ -333,7 +336,7 @@ void main() {
             trustedFingerprints = const {},
           }) {
             connected.add((host, port, useTls));
-            return _Transport();
+            return transport;
           }),
         ],
         child: const IrcApp(),
@@ -354,11 +357,34 @@ void main() {
     // Without an account, Direct is picked; Always on says it needs one.
     expect(find.textContaining('Needs a free IRCage account'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Nickname'), 'dj');
+    // A registered nickname: its password stays on the device.
+    await tester.tap(find.text('I have a registered nickname'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('The password stays on this device'),
+      findsOneWidget,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Add DALnet'));
     await tester.pumpAndSettle();
-    // Direct uses the app's own DALnet server, and keeps it.
+    expect(find.text('Enter the password for dj'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'dalpw');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add DALnet'));
+    await tester.pumpAndSettle();
+
+    // Direct uses the app's own DALnet server, and keeps it with its login.
     expect(connected.single, ('irc.dal.net', 6697, true));
     expect(store.getString('customNetworks'), contains('irc.dal.net'));
+    expect(store.getString('savedConnection'), contains('"irc.dal.net":"dj"'));
+    expect(store.values.values.join(), isNot(contains('dalpw')));
+    expect(secrets.values.values, contains('dalpw'));
+
+    // DALnet has no SASL: once registered, the app logs in with NickServ.
+    transport.incoming.add(':irc.dal.net 001 dj :Welcome to DALnet');
+    await tester.pumpAndSettle();
+    expect(
+      transport.written,
+      contains('PRIVMSG NickServ@services.dal.net :IDENTIFY dalpw'),
+    );
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

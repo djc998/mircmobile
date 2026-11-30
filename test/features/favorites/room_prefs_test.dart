@@ -83,42 +83,19 @@ void main() {
           const SavedConnection(
             nick: 'dennis',
             networkHost: 'irc.libera.chat',
-            account: 'dennis',
             rejoinFavorites: false,
           ),
-          password: 'hunter2',
         );
+        await repo.setLogin('irc.libera.chat', 'dennis', password: 'hunter2');
         final loaded = repo.load()!;
         expect(loaded.nick, 'dennis');
         expect(loaded.networkHost, 'irc.libera.chat');
-        expect(loaded.account, 'dennis');
+        expect(loaded.logins, {'irc.libera.chat': 'dennis'});
         expect(loaded.rejoinFavorites, isFalse);
         expect(store.values.values.join(), isNot(contains('hunter2')));
         expect(await repo.loadPassword('irc.libera.chat', 'dennis'), 'hunter2');
       },
     );
-
-    test('forgets the password when "remember" is off', () async {
-      final secrets = MemorySecretStore();
-      final repo = SavedConnectionRepository(MemoryKeyValueStore(), secrets);
-      const saved = SavedConnection(
-        nick: 'n',
-        networkHost: 'h',
-        account: 'acct',
-      );
-      await repo.save(saved, password: 'pw');
-      expect(secrets.values, isNotEmpty);
-      await repo.save(
-        const SavedConnection(
-          nick: 'n',
-          networkHost: 'h',
-          account: 'acct',
-          rememberPassword: false,
-        ),
-        password: 'pw',
-      );
-      expect(secrets.values, isEmpty);
-    });
 
     test('corrupt data loads as null', () {
       final repo = SavedConnectionRepository(

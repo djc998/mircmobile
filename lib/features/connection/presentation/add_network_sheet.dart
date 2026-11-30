@@ -13,8 +13,13 @@ import 'package:material_ui/material_ui.dart';
 /// max-user-networks).
 const int maxAlwaysOn = 3;
 
-/// What the person chose.
-typedef AddNetworkChoice = ({String nick, bool alwaysOn});
+/// What the person chose: a nickname, Always on or Direct, and for Direct
+/// an optional login to a registered nickname (kept on the device only).
+typedef AddNetworkChoice = ({
+  String nick,
+  bool alwaysOn,
+  ({String account, String password})? login,
+});
 
 /// Why Always on can't be picked for a network, or null when it can.
 String? alwaysOnUnavailable(
@@ -99,11 +104,17 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
     alreadyOn: false,
   );
   late bool _alwaysOn = _unavailable == null && widget.signedIn;
+  bool _registered = false;
+  final _account = TextEditingController();
+  final _password = TextEditingController();
   String? _nickError;
+  String? _loginError;
 
   @override
   void dispose() {
     _nick.dispose();
+    _account.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -116,7 +127,18 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
       );
       return;
     }
-    Navigator.of(context).pop((nick: nick, alwaysOn: _alwaysOn));
+    ({String account, String password})? login;
+    if (!_alwaysOn && _registered) {
+      final account = _account.text.trim().isEmpty
+          ? nick
+          : _account.text.trim();
+      if (_password.text.isEmpty) {
+        setState(() => _loginError = 'Enter the password for $account');
+        return;
+      }
+      login = (account: account, password: _password.text);
+    }
+    Navigator.of(context).pop((nick: nick, alwaysOn: _alwaysOn, login: login));
   }
 
   @override
@@ -191,6 +213,53 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
               title: Text('Only while the app is open'),
               subtitle: Text('Connects straight from this device.'),
             ),
+            if (!_alwaysOn) ...[
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('I have a registered nickname'),
+                subtitle: const Text(
+                  'Logs in each time it connects. The password stays on '
+                  'this device.',
+                ),
+                value: _registered,
+                onChanged: (v) => setState(() => _registered = v),
+              ),
+              if (_registered) ...[
+                TextField(
+                  controller: _account,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Account (optional)',
+                    helperText: 'When it differs from your nickname',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onChanged: (_) {
+                    if (_loginError != null) {
+                      setState(() => _loginError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    errorText: _loginError,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ] else
+              Text(
+                'To log in to a registered nickname here, log in once '
+                "it's connected.",
+                style: muted,
+              ),
             if (!n.tls) ...[
               const SizedBox(height: 4),
               Row(

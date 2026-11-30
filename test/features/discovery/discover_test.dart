@@ -69,7 +69,7 @@ void sendRooms(FakeTransport transport) => transport.incoming
   ..add(':s 323 me :End');
 
 void main() {
-  testWidgets('welcome: IRCage, the list to add from, advanced folded', (
+  testWidgets('welcome: IRCage, the list to add from, Settings', (
     tester,
   ) async {
     await launch(tester, const Size(390, 1400));
@@ -81,21 +81,27 @@ void main() {
     expect(find.text('Chat on IRCage'), findsOneWidget);
     expect(find.text('Add a network'), findsOneWidget);
     expect(find.text('Add by server address'), findsOneWidget);
-    // Nothing added yet.
+    // Nothing added yet, and no Advanced options: who you are is in
+    // Settings → You.
     expect(find.text('Your networks'), findsNothing);
-    expect(
-      find.widgetWithText(TextField, 'Rooms to join (optional)'),
-      findsNothing,
-    );
+    expect(find.text('Advanced options'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Advanced options'));
+    expect(find.text('YOU'), findsOneWidget);
+    expect(find.text('Nickname'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
+
+    // Setting the nickname.
+    await tester.tap(find.text('Nickname'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Advanced options'));
+    await tester.enterText(find.byType(TextField), '9bad');
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(
-      find.widgetWithText(TextField, 'Rooms to join (optional)'),
-      findsOneWidget,
-    );
+    expect(find.text('Letters, numbers and _-[]{}|^ only'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'dennis');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('dennis'), findsOneWidget);
   });
 
   testWidgets('step 3: Rooms home sends you to Discover; categories', (
