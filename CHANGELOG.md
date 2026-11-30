@@ -113,6 +113,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   saved.** Servers echo your messages, so a login appeared in the NickServ
   (or BouncerServ) chat and in its saved history. They're now shown as
   dots, and what older versions saved is cleaned up once when the app opens.
+- The privacy page, website, store texts and Apple privacy manifest said
+  IRCage has no accounts and that chats never reach our server. They now
+  cover the IRCage account, its network, and what Always on keeps.
 
 ## [1.1.0] - 2026-11-28
 
