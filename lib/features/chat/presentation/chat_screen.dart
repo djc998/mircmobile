@@ -40,6 +40,8 @@ import 'package:irc_client/features/pictures/presentation/picture_widgets.dart';
 import 'package:irc_client/features/rooms/presentation/room_info.dart';
 import 'package:irc_client/features/safety/presentation/report_dialog.dart';
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
+import 'package:irc_client/features/translate/message_translator.dart';
+import 'package:irc_client/features/translate/translation_block.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where the chat sits, which decides its top-left button.
@@ -1860,7 +1862,7 @@ bool _isTouch(BuildContext context) => switch (Theme.of(context).platform) {
 
 /// Reply and copy for one message: swipe right or the reply button to
 /// reply, long-press (touch) for Reply and Copy.
-class _LineActions extends StatefulWidget {
+class _LineActions extends ConsumerStatefulWidget {
   const _LineActions({
     required this.line,
     required this.child,
@@ -1875,21 +1877,45 @@ class _LineActions extends StatefulWidget {
   final VoidCallback? onReport;
 
   @override
-  State<_LineActions> createState() => _LineActionsState();
+  ConsumerState<_LineActions> createState() => _LineActionsState();
 }
 
-class _LineActionsState extends State<_LineActions> {
+class _LineActionsState extends ConsumerState<_LineActions> {
   bool _hovered = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _actions(context),
+      TranslationBlock(line: widget.line),
+    ],
+  );
+
+  Widget _actions(BuildContext context) {
+    final engine = canTranslate(widget.line)
+        ? ref.watch(translateEngineProvider).value
+        : null;
+    void translate() => unawaited(
+      ref.read(lineTranslationsProvider.notifier).translate(widget.line),
+    );
+    final translateAction = engine == null
+        ? null
+        : (label: engine.action, onSelected: translate);
     final onReply = widget.onReply;
     final onReport = widget.onReport;
     if (_isTouch(context)) {
       // Phones: swipe or long-press; screen readers get Reply and Report.
       final pressable = GestureDetector(
         onLongPress: () => unawaited(
-          _showLineActions(context, widget.line, onReply, onReport),
+          _showLineActions(
+            context,
+            widget.line,
+            onReply,
+            onReport,
+            translate: translateAction,
+          ),
         ),
         child: onReport == null
             ? widget.child
@@ -1925,6 +1951,7 @@ class _LineActionsState extends State<_LineActions> {
           onReply,
           onReport,
           position: d.globalPosition,
+          translate: translateAction,
         ),
       ),
       // Right-clicking the (selectable) text gets Reply and Report added
@@ -1937,6 +1964,14 @@ class _LineActionsState extends State<_LineActions> {
               onPressed: () {
                 ContextMenuController.removeAny();
                 onReply();
+              },
+            ),
+          if (translateAction case final t?)
+            ContextMenuButtonItem(
+              label: t.label,
+              onPressed: () {
+                ContextMenuController.removeAny();
+                t.onSelected();
               },
             ),
           if (onReport != null)
@@ -2048,6 +2083,7 @@ Future<void> _showLineActions(
   VoidCallback? onReply,
   VoidCallback? onReport, {
   Offset? position,
+  ({String label, VoidCallback onSelected})? translate,
 }) => showActionMenu(
   context,
   position: position,
@@ -2057,6 +2093,12 @@ Future<void> _showLineActions(
         icon: Icons.reply,
         label: 'Reply to ${line.sender}',
         onSelected: onReply,
+      ),
+    if (translate != null)
+      MenuAction(
+        icon: Icons.translate,
+        label: translate.label,
+        onSelected: translate.onSelected,
       ),
     MenuAction(
       icon: Icons.copy,
