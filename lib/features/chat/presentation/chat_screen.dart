@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:irc_client/core/irc/formatting.dart';
+import 'package:irc_client/core/irc/hide_secrets.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/links/chat_link.dart';
@@ -41,6 +42,8 @@ import 'package:irc_client/features/rooms/presentation/room_info.dart';
 import 'package:irc_client/features/safety/presentation/report_dialog.dart';
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
 import 'package:irc_client/features/translate/message_translator.dart';
+import 'package:irc_client/features/translate/outgoing.dart';
+import 'package:irc_client/features/translate/outgoing_panel.dart';
 import 'package:irc_client/features/translate/translation_block.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -325,11 +328,62 @@ class ChatScreen extends ConsumerWidget {
                     ),
                   ),
                   TypingLine(nicks: buffer?.typingNicks ?? const []),
+                  if (buffer != null && !buffer.isStatus)
+                    OutgoingPanel(
+                      buffer: buffer.key,
+                      onSend: (d) => sendTranslated(ref, buffer.key, d),
+                      onSendAsTyped: (d) => sendAsTyped(ref, buffer.key, d),
+                    ),
                   Composer(
                     // A new composer per conversation keeps drafts apart.
                     key: ValueKey(buffer?.key),
                     onSubmit: controller.submit,
-                    onChanged: controller.noteTyping,
+                    beforeSend: buffer == null || buffer.isStatus
+                        ? null
+                        : (text) => translateBeforeSend(
+                            ref,
+                            buffer: buffer.key,
+                            conversation: buffer.name,
+                            text: text,
+                            nicks: [
+                              ...?channel?.members.values.map((m) => m.nick),
+                            ],
+                          ),
+                    clearCount: ref.watch(
+                      sentCountProvider.select((m) => m[buffer?.key] ?? 0),
+                    ),
+                    extraActions: [
+                      if (buffer != null &&
+                          !buffer.isStatus &&
+                          !isService(buffer.name) &&
+                          translateOffered(
+                            ref.watch(translateEngineProvider).value,
+                            buffer.name,
+                          ))
+                        MenuAction(
+                          icon: Icons.translate,
+                          label: ref
+                              .watch(translateEngineProvider)
+                              .requireValue!
+                              .sendAction,
+                          onSelected: () => unawaited(
+                            showChatLanguagePicker(context, ref, buffer.key),
+                          ),
+                        ),
+                    ],
+                    onChanged: (text) {
+                      controller.noteTyping(text);
+                      // A changed message needs translating again.
+                      if (buffer != null &&
+                          ref
+                                  .read(outgoingDraftsProvider)[buffer.key]
+                                  ?.original !=
+                              text) {
+                        ref
+                            .read(outgoingDraftsProvider.notifier)
+                            .drop(buffer.key);
+                      }
+                    },
                     hint: buffer == null || buffer.isStatus
                         ? 'Message or /command'
                         : 'Message ${buffer.name}',
@@ -1897,12 +1951,17 @@ class _LineActionsState extends ConsumerState<_LineActions> {
     final engine = canTranslate(widget.line)
         ? ref.watch(translateEngineProvider).value
         : null;
-    void translate() => unawaited(
-      ref.read(lineTranslationsProvider.notifier).translate(widget.line),
+    final room = ref.watch(
+      chatControllerProvider.select((s) => s.activeBuffer?.name ?? ''),
     );
-    final translateAction = engine == null
+    Future<void> translate() async {
+      if (!await agreeToTranslate(context, ref) || !context.mounted) return;
+      await ref.read(lineTranslationsProvider.notifier).translate(widget.line);
+    }
+
+    final translateAction = engine == null || !translateOffered(engine, room)
         ? null
-        : (label: engine.action, onSelected: translate);
+        : (label: engine.action, onSelected: () => unawaited(translate()));
     final onReply = widget.onReply;
     final onReport = widget.onReport;
     if (_isTouch(context)) {

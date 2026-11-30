@@ -1,63 +1,80 @@
-# Translate (trial)
+# Translate
 
-**A trial, Nov 30, 2026; not ready to ship.** Long-press (or right-click)
-someone's message and choose **Translate**: the translation, in your
-device's language, shows under it with **Hide translation**. It's never sent
-or saved.
+iPhone and iPad (iOS 18), Mac (macOS 15) and Android. Not on Windows, Linux
+and older systems, which have nothing to translate with: nothing is offered
+there.
 
-## What translates
+## Reading
 
-| | iPhone, iPad, Mac | Android | Windows, Linux |
-|---|---|---|---|
-| Translator | Apple's Translation framework | Google ML Kit | None: no button |
-| Needs | iOS 18, macOS 15 (older: no button) | Any Android the app runs on | |
-| Languages | 21 languages on the Mac tested (38 with regional variants) | 59 | |
-| Text leaves the device | No (per Apple; not stated on the pages we could read) | No, but ML Kit sends Google usage data | |
-| Third-party code | None | Google's own libraries | |
+Long-press (or right-click) someone's message and choose **Translate**
+(**Translate with Google** on Android). The translation, in your language,
+shows under it with **Hide translation**. It isn't sent or saved. **Settings
+→ Translation → My language** changes the language (your device's at first).
 
-ML Kit isn't used on iPhone: its Flutter plugin uses Google's frameworks
-repackaged by someone else, and needs `-all_load`, a hand-added bundle and
-Google's attribution rules there too.
+## Writing
 
-## What we measured
+**+ → Translate what I send** picks a language for that chat, remembered on
+the device. Then:
 
-- **Mac:** about 1 s a message (2 to 4 s for the first). 28 of 28 worked
-  through the app after an unexplained first run where all 4 failed.
-- **Android emulator:** 45 MB a language, about a minute the first time
-  (more than 90 s for the first language), then 0.8 s. The release APK
-  (arm64) grows from 37.0 to 54.9 MB.
-- **iPhone:** builds; the framework is weakly linked, so iOS 15 to 17 can
-  launch. Simulators can't translate. **Not tried on a real iPhone.**
+1. Type in your language and press Send: the translation shows above the
+   field. Nothing has been sent.
+2. Press Send again, or **Send in French**. Or **Send as typed**, or
+   **Cancel**; editing the message drops the translation.
 
-Quality on chat lines (Apple): "dsl j'étais afk" → "Sorry I was afk", "hab
-kein bock mehr" → "Don't feel like it anymore", links and #rooms kept.
-Misses: "no manches güey" → "Don't get dirty dude", "that's sick" → "C'est
-malade". Short lines ("nan", "lg") are often given the wrong language.
+Nicknames come back as they were ("Alex" to "alex"); links, rooms and names
+the translation lost are listed. Commands, links alone, emoji and anything
+to a service (NickServ, BouncerServ…) are never translated, and a
+translation can't turn into a command. Your message shows **You wrote: …**
+under it until the app closes. **Change** picks another language or **As I
+type it**.
 
-## Before it could ship
+## Who translates
 
-1. Try it on a real iPhone and Android phone, including a first download.
-2. Find why the first Mac run failed; give up and say so after a while.
-3. **Google's rules on Android:** the "powered by Google Translate" badge
-   beside each translation (only text now), their disclaimer, and Google
-   Translate named in the store description and help. Their marks may not
-   appear on adult or hateful content, which we can't rule out in rooms:
-   read the terms closely first.
-4. **Privacy:** ML Kit sends Google device and app information, an
-   installation identifier, performance and the languages used. "No
-   analytics" would stop being true on Android: policy, Data safety, store
-   text.
-5. Ask before a download on mobile data; a place to delete languages.
+| | iPhone, iPad, Mac | Android |
+|---|---|---|
+| Translator | Apple's Translation framework | Google ML Kit |
+| Languages | 24 listed | 59 |
+| Text sent to a server to translate | Not by us; Apple's documentation couldn't be read to confirm | No (Google's terms) |
+| Usage data | Apple's policy | Sent to Google, after agreeing |
+| First use | Apple asks before a download | Our dialog asks once; about 45 MB a language, about a minute |
+| App size | Barely changes | 18 MB more |
 
-## Later
+Apple's is used on iPhone because ML Kit's plugin for it needs Google's
+frameworks repackaged by someone else. ML Kit's start-up provider is removed
+from the manifest: it starts at the first translation, after the dialog.
 
-Translate a whole chat as it arrives; write in your language and send
-theirs; Windows and Linux; which parts are Plus.
+**Google's rules:** the button wording and "powered by Google Translate" are
+there, and the disclaimer (dialog, Settings, support page); it's not offered
+in rooms whose name is adult. **Still missing: the badge graphic**, which
+must be beside each translation. Messages themselves can still be adult or
+hateful, which we can't rule out; read the branding rules before release.
+
+## Measured (Nov 30, 2026)
+
+Apple on a Mac: 1 to 1.7 s a message, 2 to 3.5 s for the first; 44 of 44
+tries did what they should, after one unexplained first run where all 4
+failed (the app now tries twice, and gives up after 15 s without a
+translator). Reading worked on a real iPhone in a French room. Android
+emulator: 17 to 40 s a language download, then 0.1 to 1.8 s.
+
+**Not tried:** writing on a real iPhone; a real Android phone; downloads on
+mobile data.
+
+Quality: good on everyday chat ("dsl j'étais afk" → "Sorry I was afk"; "brb"
+→ "Je reviens bientôt" with Apple, left as "brb" by Google). Misses: "that's
+sick" → "C'est malade". Short lines read from others are often given the
+wrong language.
 
 ## Code
 
-`lib/features/translate/` (`message_translator.dart`,
-`translation_block.dart`), `_LineActions` in `chat_screen.dart`; channel
-`irc_client/translate` in `ios/Runner/AppDelegate.swift`,
-`macos/Runner/MainFlutterWindow.swift` and `MainActivity.kt`. Tests:
+`lib/features/translate/`: `message_translator.dart`, `outgoing.dart`
+(chat languages, drafts, names), `outgoing_panel.dart`,
+`translation_block.dart`; hooks in `Composer` (`beforeSend`, `clearCount`,
+`extraActions`) and `chat_screen.dart`. Channel `irc_client/translate`:
+`AppDelegate.swift`, `MainFlutterWindow.swift`, `MainActivity.kt`. Tests:
 `test/features/translate/translate_test.dart`.
+
+## Later
+
+Translate a whole chat as it arrives; Windows and Linux; deleting downloaded
+languages; which parts are Plus.

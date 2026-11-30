@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Translate** (iPhone and iPad with iOS 18, Mac with macOS 15, Android).
+  Long-press a message to see it in your language, or choose **+ →
+  Translate what I send** to write in yours and send theirs: the
+  translation is shown first and only sent when you press Send again.
+  By Apple's translator, or on Android by Google's on the device, which
+  asks first. Settings → Translation sets your language
+  (docs/features/translate.md).
 - **Log in to a registered nickname on Always on networks.** The Add
   sheet (and the network's menu, for ones already added) asks for the
   account and password. On Libera.Chat and most networks IRCage makes a

@@ -42,6 +42,9 @@ final class MessageTranslator: ObservableObject {
   @Published var configuration: TranslationSession.Configuration?
   private var queue: [Job] = []
   private var running = false
+  /// Counts the jobs started, so a watchdog only stops its own.
+  private var started = 0
+  private var entered = 0
 
   func translate(_ job: Job) {
     queue.append(job)
@@ -51,19 +54,41 @@ final class MessageTranslator: ObservableObject {
   private func next() {
     guard !running, let job = queue.first else { return }
     running = true
+    started += 1
+    let turn = started
     let wanted = TranslationSession.Configuration(source: job.source, target: job.target)
     if configuration?.source == wanted.source, configuration?.target == wanted.target {
       configuration?.invalidate()
     } else {
       configuration = wanted
     }
+    // The view never got its session: give up rather than hold up the rest.
+    // (Once it has, it may wait as long as a language download takes.)
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 15_000_000_000)
+      guard let self, self.running, self.started == turn, self.entered < turn,
+        !self.queue.isEmpty
+      else { return }
+      let job = self.queue.removeFirst()
+      job.done(.failure(CocoaError(.featureUnsupported)))
+      self.running = false
+      self.configuration = nil
+      self.next()
+    }
   }
 
   func run(_ session: TranslationSession) async {
-    guard running, !queue.isEmpty else { return }
+    guard running, entered < started, !queue.isEmpty else { return }
+    entered = started
     let job = queue.removeFirst()
     do {
-      let r = try await session.translate(job.text)
+      let r: TranslationSession.Response
+      do {
+        r = try await session.translate(job.text)
+      } catch where !Self.cancelled(error) {
+        // The translator's first use can fail; once more.
+        r = try await session.translate(job.text)
+      }
       job.done(.success((r.targetText, r.sourceLanguage.minimalIdentifier)))
     } catch {
       job.done(.failure(error))
@@ -72,12 +97,28 @@ final class MessageTranslator: ObservableObject {
     next()
   }
 
+  static func cancelled(_ error: Error) -> Bool {
+    error is CancellationError || (error as? CocoaError)?.code == .userCancelled
+  }
+
+  /// The code the app shows a message for.
+  static func code(_ error: Error) -> String {
+    if cancelled(error) { return "cancelled" }
+    switch error {
+    case TranslationError.unsupportedLanguagePairing, TranslationError.unsupportedSourceLanguage,
+      TranslationError.unsupportedTargetLanguage:
+      return "unsupported"
+    case TranslationError.unableToIdentifyLanguage: return "unknown-language"
+    default: return "failed"
+    }
+  }
+
   /// The language of [text], or nil when it's too short to tell (the system
   /// then asks).
-  static func detect(_ text: String) -> Locale.Language? {
+  static func detect(_ text: String, sure: Double = 0.5) -> Locale.Language? {
     let recognizer = NLLanguageRecognizer()
     recognizer.processString(text)
-    guard let best = recognizer.languageHypotheses(withMaximum: 1).first, best.value > 0.5
+    guard let best = recognizer.languageHypotheses(withMaximum: 1).first, best.value > sure
     else { return nil }
     return Locale.Language(identifier: best.key.rawValue)
   }
@@ -95,7 +136,9 @@ struct MessageTranslatorView: View {
 }
 
 /// `irc_client/translate`: `engine` ("apple", or nil before iOS 18 and
-/// macOS 15) and `translate` {text, to} -> {text, from}.
+/// macOS 15), `languages` (what it knows) and `translate` {text, to, from?}
+/// -> {text, from}. `from` is what the person writes in: used unless the
+/// text is clearly something else.
 final class TranslateChannel {
   private var translator: AnyObject?
 
@@ -107,6 +150,11 @@ final class TranslateChannel {
     switch call.method {
     case "engine":
       result("apple")
+    case "languages":
+      Task {
+        let all = await LanguageAvailability().supportedLanguages
+        result(all.map { $0.minimalIdentifier })
+      }
     case "translate":
       guard let args = call.arguments as? [String: String], let text = args["text"],
         let to = args["to"]
@@ -120,7 +168,10 @@ final class TranslateChannel {
           return
         }
         let target = Locale.Language(identifier: to)
-        let source = MessageTranslator.detect(text)
+        var source = MessageTranslator.detect(text)
+        if let from = args["from"] {
+          source = MessageTranslator.detect(text, sure: 0.9) ?? Locale.Language(identifier: from)
+        }
         if let source, source.languageCode == target.languageCode {
           result(FlutterError(code: "same-language", message: nil, details: nil))
           return
@@ -131,7 +182,8 @@ final class TranslateChannel {
             case .success(let r):
               result(["text": r.text, "from": r.source])
             case .failure(let error):
-              result(FlutterError(code: "failed", message: "\(error)", details: nil))
+              result(
+                FlutterError(code: MessageTranslator.code(error), message: "\(error)", details: nil))
             }
           })
       }

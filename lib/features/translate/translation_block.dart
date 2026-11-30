@@ -5,22 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/translate/message_translator.dart';
+import 'package:irc_client/features/translate/outgoing.dart';
 import 'package:material_ui/material_ui.dart';
-
-const _names = {
-  'ar': 'Arabic', 'cs': 'Czech', 'da': 'Danish', 'de': 'German', //
-  'el': 'Greek', 'en': 'English', 'es': 'Spanish', 'fi': 'Finnish',
-  'fr': 'French', 'he': 'Hebrew', 'hi': 'Hindi', 'hu': 'Hungarian',
-  'id': 'Indonesian', 'it': 'Italian', 'ja': 'Japanese', 'ko': 'Korean',
-  'nb': 'Norwegian', 'nl': 'Dutch', 'no': 'Norwegian', 'pl': 'Polish',
-  'pt': 'Portuguese', 'ro': 'Romanian', 'ru': 'Russian', 'sv': 'Swedish',
-  'th': 'Thai', 'tr': 'Turkish', 'uk': 'Ukrainian', 'vi': 'Vietnamese',
-  'zh': 'Chinese',
-};
-
-/// "French" for `fr` or `fr-CA`; the code itself when unknown.
-String languageName(String code) =>
-    _names[code.split(RegExp('[-_]')).first.toLowerCase()] ?? code;
 
 class TranslationBlock extends ConsumerWidget {
   const TranslationBlock({required this.line, super.key});
@@ -30,8 +16,20 @@ class TranslationBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(lineTranslationsProvider.select((m) => m[line]));
-    if (t == null) return const SizedBox.shrink();
+    final written = ref.watch(
+      sentOriginalsProvider.select((m) => SentOriginals.of(m, line)),
+    );
     final tokens = AppTokens.of(context);
+    if (written != null) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: 12, bottom: 4),
+        child: Text(
+          'You wrote: $written',
+          style: TypeScale.meta.copyWith(color: tokens.textMuted),
+        ),
+      );
+    }
+    if (t == null) return const SizedBox.shrink();
     final credit = ref.watch(translateEngineProvider).value?.credit ?? '';
     final meta = TypeScale.meta.copyWith(color: tokens.textMuted);
     final target = languageName(ref.watch(translateTargetProvider));
@@ -55,6 +53,7 @@ class TranslationBlock extends ConsumerWidget {
                 "Couldn't tell which language this is.",
               TranslateProblem.unsupported =>
                 "This language can't be translated here.",
+              TranslateProblem.cancelled => 'Translation cancelled.',
               TranslateProblem.failed => "Couldn't translate this. Try again.",
             }, style: meta),
           },
@@ -62,10 +61,7 @@ class TranslationBlock extends ConsumerWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (t case Translated(:final result))
-                Text(
-                  'From ${languageName(result.from)}, by $credit',
-                  style: meta,
-                ),
+                Text('From ${languageName(result.from)}, $credit', style: meta),
               TextButton(
                 onPressed: () =>
                     ref.read(lineTranslationsProvider.notifier).hide(line),

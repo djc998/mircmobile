@@ -120,7 +120,12 @@ fine for trying them, but Play refuses them.
 > older history
 > • /commands, a classic mIRC theme and compact layout
 >
-> No ads, no analytics and no tracking. Your chats go between your device
+> TRANSLATE
+> • Translate messages, and write in your language and send theirs, on your
+> device. Translation is powered by Google Translate
+> (https://translate.google.com)
+>
+> No ads and no tracking. Your chats go between your device
 > and the networks you connect to; with an IRCage account, our server keeps
 > your messages on IRCage's network so you can catch up.
 
@@ -182,12 +187,18 @@ Matches the privacy policy and the iOS privacy manifest.
 | Device or other IDs (push token) | Yes | No | Yes | App functionality |
 | Messages → Other in-app messages (Always on networks, kept up to 90 days) | Yes | No | Yes | App functionality |
 | App activity → Other user-generated content (Always on logins: a certificate, or on some networks the nickname's password) | Yes | No | Yes | App functionality |
+| App info and performance → Diagnostics, other performance data (Google's translator, after agreeing) | Yes | No | Yes | Analytics, app functionality |
+| Device or other IDs (Google's translator: an installation identifier, after agreeing) | Yes | No | Yes | Analytics, app functionality |
+
+The translator rows follow Google's ML Kit disclosure
+(https://developers.google.com/ml-kit/android-data-disclosure); check it
+and whether Google counts as a service provider before submitting.
 
 Firebase Cloud Messaging only delivers IRCage's notifications for us (a
 service provider), so it isn't "shared".
 
 Not collected: location, contacts, messages on networks you connect to
-directly (they go to those networks, not to us), app info and performance, financial info,
+directly (they go to those networks, not to us), financial info,
 health, web browsing, audio. Calls are
 peer-to-peer (or through an encrypted relay) and aren't stored.
 

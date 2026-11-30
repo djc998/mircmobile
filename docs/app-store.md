@@ -117,6 +117,10 @@ the app has no non-exempt encryption, which needs legal advice first.
 > • Hide offensive words and adult rooms (both on by default), report
 > messages and ignore people
 >
+> TRANSLATE
+> • Translate messages, and write in your language and send theirs, with
+> Apple's translator (iOS 18)
+>
 > FOR IRC REGULARS
 > • Several networks at once, SASL login, server passwords
 > • Works with bouncers such as soju and ZNC, with missed messages and
