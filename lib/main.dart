@@ -17,6 +17,8 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   // App-private folder (not backed up to iCloud Documents, not user-visible).
   final support = await getApplicationSupportDirectory();
+  final history = FileChatHistoryStore(Directory('${support.path}/history'));
+  await _hideSavedSecrets(prefs, history);
   final notifier = await LocalMessageNotifier.create();
   final push = await FirebasePushService.create();
   final info = await PackageInfo.fromPlatform();
@@ -34,11 +36,26 @@ Future<void> main() async {
         messageNotifierProvider.overrideWithValue(notifier),
         pushServiceProvider.overrideWithValue(push),
         appVersionLabelProvider.overrideWithValue(versionLabel),
-        chatHistoryStoreProvider.overrideWithValue(
-          FileChatHistoryStore(Directory('${support.path}/history')),
-        ),
+        chatHistoryStoreProvider.overrideWithValue(history),
       ],
       child: const IrcApp(),
     ),
   );
+}
+
+/// Once per device: hides passwords that versions up to 1.1.0 saved in the
+/// history of NickServ and other service chats. Before the app opens, so
+/// none is shown again; tried again next launch if a file couldn't be
+/// cleaned.
+Future<void> _hideSavedSecrets(
+  SharedPreferences prefs,
+  FileChatHistoryStore history,
+) async {
+  const key = 'savedSecretsHidden';
+  if (prefs.getBool(key) ?? false) return;
+  try {
+    if (await history.hideSavedSecrets()) await prefs.setBool(key, true);
+  } on Object {
+    // The app must still open.
+  }
 }
