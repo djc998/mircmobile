@@ -1320,7 +1320,6 @@ class ChatController extends Notifier<ChatState> {
     );
   }
 
-  /// Logs in to the current nickname's account now (without reconnecting).
   /// The network's account login, through NickServ, where the network has
   /// no SASL (DALnet, older networks).
   void _identifyWithoutSasl(NetworkSession session) {
@@ -1338,6 +1337,7 @@ class ChatController extends Notifier<ChatState> {
     session.client.sendRaw('PRIVMSG ${msg.target} :${msg.text}');
   }
 
+  /// Logs in to the current nickname's account now (without reconnecting).
   void identifyNick(String password, {String? networkId}) {
     final session = _network(networkId);
     if (session == null || !session.services.canRegisterNick) return;

@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:irc_client/core/irc/cap_negotiator.dart';
 import 'package:irc_client/core/irc/flood_control.dart';
+import 'package:irc_client/core/irc/hide_secrets.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/irc/irc_message.dart';
 import 'package:irc_client/core/irc/irc_transport.dart';
@@ -617,7 +618,7 @@ class IrcClient {
       MessageEvent(
         target: target,
         sender: _nick,
-        text: text,
+        text: hideSecrets(target, text),
         isOwn: true,
         isAction: isAction,
         isNotice: isNotice,
@@ -1233,7 +1234,8 @@ class IrcClient {
       MessageEvent(
         target: buffer,
         sender: from,
-        text: text,
+        // Servers echo what we send, passwords to NickServ included.
+        text: isOwn ? hideSecrets(buffer, text) : text,
         isOwn: isOwn,
         isAction: isAction,
         isNotice: isNotice,

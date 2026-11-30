@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irc_client/core/irc/hide_secrets.dart';
 
 /// One saved line. Kept separate from the UI's `ChatLine` so the storage
 /// format doesn't change when the UI does.
@@ -191,6 +192,65 @@ class FileChatHistoryStore implements ChatHistoryStore {
     return _enqueue(file, () async {
       if (file.existsSync()) await file.delete();
     });
+  }
+
+  /// Hides passwords in what was saved before the app hid them (your own
+  /// messages to NickServ and other services). Returns whether every file
+  /// could be cleaned; call again when not.
+  Future<bool> hideSavedSecrets() async {
+    if (!root.existsSync()) return true;
+    var clean = true;
+    for (final file in root.listSync(recursive: true).whereType<File>()) {
+      final leftover = file.path.endsWith('.jsonl.tmp');
+      if (!leftover && !file.path.endsWith('.jsonl')) continue;
+      final String conversation;
+      try {
+        conversation = Uri.decodeComponent(
+          file.uri.pathSegments.last.split('.jsonl').first,
+        );
+      } on Object {
+        continue;
+      }
+      if (!isService(conversation)) continue;
+      // Set last, so a failed write (which _enqueue swallows) is noticed.
+      var done = false;
+      await _enqueue(file, () async {
+        if (leftover) {
+          await file.delete();
+          done = true;
+          return;
+        }
+        var changed = false;
+        final rows = <String>[];
+        for (final row in await file.readAsLines()) {
+          try {
+            final json = jsonDecode(row) as Map<String, Object?>;
+            final text = json['x'];
+            if (json['k'] == 'own' && text is String) {
+              final hidden = hideSecrets(conversation, text);
+              if (hidden != text) {
+                json['x'] = hidden;
+                rows.add(jsonEncode(json));
+                changed = true;
+                continue;
+              }
+            }
+            rows.add(row);
+          } on Object {
+            // A damaged line may be half a password; it can't be read anyway.
+            changed = true;
+          }
+        }
+        if (changed) {
+          final temp = File('${file.path}.tmp');
+          await temp.writeAsString(rows.map((r) => '$r\n').join(), flush: true);
+          await temp.rename(file.path);
+        }
+        done = true;
+      });
+      clean = clean && done;
+    }
+    return clean;
   }
 
   @override

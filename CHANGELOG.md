@@ -109,6 +109,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Save and connect** uses the account login you just changed.
 - Logging in to a registered nickname on networks without SASL (DALnet):
   the app now sends NickServ `IDENTIFY` once connected, instead of nothing.
+- **Passwords sent to NickServ and other services are no longer shown or
+  saved.** Servers echo your messages, so a login appeared in the NickServ
+  (or BouncerServ) chat and in its saved history. They're now shown as
+  dots, and what older versions saved is cleaned up once when the app opens.
 
 ## [1.1.0] - 2026-11-28
 

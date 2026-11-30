@@ -20,6 +20,14 @@ messages from them: see [chathistory.md](chathistory.md).
 - **What is saved:** messages, actions (`/me`), notices and your own
   messages, up to the last 1,000 per conversation shown and about 2,000 kept
   on disk. Joins, quits, errors and the server tab are not saved.
+- **Passwords are never saved.** Your messages to services (NickServ,
+  ChanServ, AuthServ, X, Q, BouncerServ, ZNC's `*modules`) are shown and
+  saved with the password as dots, whether the app sent them or you typed
+  them (`lib/core/irc/hide_secrets.dart`, used where `IrcClient` makes
+  your own messages). What older versions saved is cleaned once at launch
+  (`FileChatHistoryStore.hideSavedSecrets`). A service's reply that repeats
+  a password isn't hidden. Tests: `hide_secrets_test.dart`,
+  `hide_secrets_flow_test.dart` (a server that echoes).
 - **Settings → Chat history**:
   - **Save chat history on this device** (on by default). Turning it off
     stops saving and loading history; what is already saved stays until
