@@ -1,26 +1,35 @@
 #!/usr/bin/env node
-// The bouncer's outside networks, on the server (installed as
-// /usr/local/bin/ircage-bouncer-networks; docs/bouncer-trial.md):
+// The networks the app lists and the bouncer offers, on the server
+// (installed as /usr/local/bin/ircage-bouncer-networks;
+// docs/features/networks.md, docs/bouncer-trial.md):
 //
 //   ircage-bouncer-networks list         the networks and their servers
 //   ircage-bouncer-networks check        connects to each; exit 1 and one line
-//                                        per problem (ircage-alerts emails it)
+//                                        per problem that was there on the
+//                                        last check too (ircage-alerts emails
+//                                        it), so a one-off blip stays quiet;
+//                                        --now reports every problem at once
+//   ircage-bouncer-networks count        signs in to each and saves its user
+//                                        count for the app's list (weekly)
 //   ircage-bouncer-networks repin ID     after a network changed its pinned
 //                                        certificate: shows the new one, and
 //                                        on yes pins it and updates every
 //                                        user's network in soju
 //
 // Settings: BOUNCER_NETWORKS (/opt/ircage-push/bouncer-networks.json),
-// BOUNCER_PINS (/etc/ircage-push/bouncer-pins.json), SOJU_DB
-// (/var/lib/soju/main.db).
+// BOUNCER_PINS (/etc/ircage-push/bouncer-pins.json), NETWORK_USERS
+// (/etc/ircage-push/network-users.json), BOUNCER_CHECK_STATE
+// (/etc/ircage-push/bouncer-check.json), SOJU_DB (/var/lib/soju/main.db).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import readline from 'node:readline/promises';
 import { readNetworks } from './src/networks.js';
-import { probe } from './src/networkcheck.js';
+import { countUsers, probe } from './src/networkcheck.js';
 
 const listFile = process.env.BOUNCER_NETWORKS ?? '/opt/ircage-push/bouncer-networks.json';
 const pinsFile = process.env.BOUNCER_PINS ?? '/etc/ircage-push/bouncer-pins.json';
+const countsFile = process.env.NETWORK_USERS ?? '/etc/ircage-push/network-users.json';
+const stateFile = process.env.BOUNCER_CHECK_STATE ?? '/etc/ircage-push/bouncer-check.json';
 const sojuDb = process.env.SOJU_DB ?? '/var/lib/soju/main.db';
 
 const readOr = (file, fallback) => {
@@ -30,32 +39,64 @@ const readOr = (file, fallback) => {
     return fallback;
   }
 };
-const load = () => readNetworks(fs.readFileSync(listFile, 'utf8'), readOr(pinsFile, ''));
+const load = () =>
+  readNetworks(fs.readFileSync(listFile, 'utf8'), readOr(pinsFile, ''), readOr(countsFile, ''));
 
 const [command, id] = process.argv.slice(2);
 
 if (command === 'list') {
   for (const n of load()) {
-    console.log(`${n.id}\t${n.addr}${n.certfp ? ' (pinned)' : ''}${n.tls ? '' : ' (not encrypted)'}`);
+    console.log(
+      `${n.id}\t${n.addr}${n.certfp ? ' (pinned)' : ''}${n.tls ? '' : ' (not encrypted)'}` +
+        `${n.alwaysOn ? '' : ' (direct only)'}${n.adult ? ' (adult)' : ''}` +
+        `${n.users === null ? '' : `\t${n.users} users`}`,
+    );
   }
 } else if (command === 'check') {
-  const problems = [];
+  const failing = {};
+  const now = process.argv.includes('--now');
+  const before = JSON.parse(readOr(stateFile, '{}') || '{}');
   for (const n of load()) {
     const r = await probe(n);
     if (!r.ok) {
-      problems.push(
+      failing[n.id] =
         `${n.name} (${n.host}:${n.port}): ${r.problem}` +
-          (r.problem === 'certificate changed'
-            ? `. If expected: sudo ircage-bouncer-networks repin ${n.id}`
-            : ''),
-      );
+        (r.problem === 'certificate changed'
+          ? `. If expected: sudo ircage-bouncer-networks repin ${n.id}`
+          : '');
     }
   }
+  if (!now) {
+    try {
+      fs.writeFileSync(stateFile, `${JSON.stringify(failing, null, 2)}\n`);
+    } catch {}
+  }
+  const problems = Object.entries(failing)
+    .filter(([id]) => now || id in before)
+    .map(([, line]) => line);
   if (problems.length) {
     console.log(problems.join('\n'));
     process.exit(1);
   }
-  console.log('All bouncer networks answer as expected.');
+  const waiting = Object.keys(failing).length;
+  console.log(
+    waiting
+      ? `${waiting} network(s) didn't answer; reported if they still don't on the next check (or run check --now).`
+      : 'All networks answer as expected.',
+  );
+} else if (command === 'count') {
+  const counts = JSON.parse(readOr(countsFile, '{}') || '{}');
+  let counted = 0;
+  for (const n of load()) {
+    const users = await countUsers(n);
+    if (users !== null) {
+      counts[n.id] = users;
+      counted++;
+    }
+  }
+  fs.writeFileSync(countsFile, `${JSON.stringify(counts, null, 2)}\n`);
+  fs.chmodSync(countsFile, 0o644);
+  console.log(`Counted ${counted} of ${load().length} networks.`);
 } else if (command === 'repin' && id) {
   const n = load().find((x) => x.id === id);
   if (!n) fail(`No network "${id}". These are: ${load().map((x) => x.id).join(', ')}`);
@@ -94,7 +135,7 @@ if (command === 'list') {
   }
   console.log(`Pinned. Updated ${rows.length} user network${rows.length === 1 ? '' : 's'}.`);
 } else {
-  fail('Usage: ircage-bouncer-networks list | check | repin <id> [--yes]');
+  fail('Usage: ircage-bouncer-networks list | check [--now] | count | repin <id> [--yes]');
 }
 
 function fail(message) {

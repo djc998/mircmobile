@@ -38,8 +38,10 @@ app ──TLS 6698──▶ soju (bouncer.ircage.com) ──each user from their
   30 days switched off (and back on at their next login).
 - Alerts email when soju stops.
 
-- **The networks it offers** are in `server/soju/networks.json` (DALnet,
-  EFnet with its pinned certificate, Undernet marked not encrypted). The
+- **The networks it offers** are in `server/soju/networks.json`: about 80,
+  the app's whole list to add from (docs/features/networks.md), including
+  DALnet, EFnet with its pinned certificate, and Undernet marked not
+  encrypted. The
   push relay serves them at `https://push.ircage.com/v1/bouncer/networks`
   for the app. Every morning (06:20) `ircage-alerts bouncer-networks`
   connects to each and emails if one stops answering or a pinned
