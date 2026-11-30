@@ -97,6 +97,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Logging in to a registered nickname on networks without SASL (DALnet):
   the app now sends NickServ `IDENTIFY` once connected, instead of nothing.
+- The privacy page, website, store texts and Apple privacy manifest said
+  IRCage has no accounts and that chats never reach our server. They now
+  cover the IRCage account, its network, and what Always on keeps.
 
 ## [1.1.0] - 2026-11-28
 

@@ -27,17 +27,17 @@
 
 <main id="main" class="wrap doc">
   <h1>Privacy policy</h1>
-  <p class="updated">Last updated November 28, 2026</p>
+  <p class="updated">Last updated November 30, 2026</p>
 
   <div class="callout">
-    <p><strong>In short:</strong> IRCage has no accounts, no ads and no tracking. Your chats go between your device and the IRC networks you choose. Photos and files you send are encrypted on your device before they reach our server, and deleted within hours.</p>
+    <p><strong>In short:</strong> You can use IRCage without an account, and it has no ads and no tracking. On networks you connect to directly, your chats go between your device and that network. If you create an optional IRCage account, our server keeps your messages on IRCage's own network, and on any network you choose to keep Always on, so you can catch up. Photos and files you send are encrypted on your device before they reach our server, and deleted within hours.</p>
   </div>
 
   <h2>Who we are</h2>
   <p>IRCage is an app for IRC (Internet Relay Chat) on iPhone, iPad, Android, Mac, Windows and Linux. "We" means the people who make IRCage. You can reach us at <a href="mailto:support@ircage.com">support@ircage.com</a>.</p>
 
   <h2>IRC networks</h2>
-  <p>Most IRC networks are run by independent groups such as Libera.Chat and OFTC, not by us (IRCage's own network is below). When you connect, the app talks directly to the network you picked. That network sees your IP address, nickname, username and real name (if you set one), and everything you send there. Messages in rooms are public to everyone in the room, and networks have their own privacy policies and rules. We can't see, store or delete what you write on those networks.</p>
+  <p>Most IRC networks are run by independent groups such as Libera.Chat and OFTC, not by us (IRCage's own network is below). When you connect directly, the app talks straight to the network you picked. That network sees your IP address, nickname, username and real name (if you set one), and everything you send there. Messages in rooms are public to everyone in the room, and networks have their own privacy policies and rules. We can't see, store or delete what you write on networks you connect to directly. Networks you keep <strong>Always on</strong> go through our server instead; see "Staying online on other networks" below.</p>
 
   <h2>The IRCage network</h2>
   <p>IRCage also runs its own IRC network, irc.ircage.com, which is optional. If you create an account there, we run the server, so this part is different from other networks:</p>
@@ -48,18 +48,18 @@
     <li><strong>Push notifications:</strong> when you're away and someone sends you a private message or mentions your name, the server sends it to our push service (push.ircage.com), which turns it into a notification and sends it to your phone through Google's Firebase Cloud Messaging and, on iPhone and iPad, Apple's push service. The notification's text (the sender, the room and the message) passes through these services, as with any chat app's notifications. Our push service keeps your device's push token, plus the IRCage rooms and chats you muted and your quiet hours (to leave those out), and never stores or logs the messages; it forgets devices not used for 60 days. Turn this off in Settings → Notifications → Private messages and mentions, or in your phone's settings.</li>
     <li><strong>The list of networks:</strong> the app fetches the list of networks you can add from our server. Like any web request, that shows our server your device's internet address; nothing else is sent, and we don't keep it beyond ordinary server logs.</li>
     <li><strong>Staying online on other networks:</strong> if you add DALnet, EFnet or another network as Always on, our server connects to that network for you and stays connected while the app is closed. That network then sees our server's address instead of your phone's, plus the nickname you chose, and everything you send there. Our server keeps the messages from those networks for up to 90 days so you can catch up, and switches off networks you haven't used for 30 days. Some networks (Undernet) have no encryption, so between our server and them your messages can be read on the way; the app tells you before you add one.</li>
-    <li><strong>Logging in on other networks:</strong> if you tell the app you have a registered nickname on a network you keep Always on, our server needs a way to log you in while your phone is off. Where the network allows it (Libera.Chat and most others), our server makes a certificate for that network and uses your password once to link it to your nickname; the password isn't kept. On the other networks, our server keeps your nickname's password so it can log you in; it's stored on our server and in its nightly backups, which are deleted after 7 days. Removing the network, or deleting your IRCage account, deletes its login. We never offer this on networks without encryption. For networks you connect to only while the app is open, the password stays on your device.</li>
+    <li><strong>Logging in on other networks:</strong> if you tell the app you have a registered nickname on a network you keep Always on, our server needs a way to log you in while your phone is off. Where the network allows it (Libera.Chat and most others), our server makes a certificate for that network and uses your password once to link it to your nickname; our server doesn't keep the password. On the other networks, our server keeps your nickname's password so it can log you in. If you log in by typing a password to NickServ yourself on an Always on network, our server may keep that password too. Logins are stored on our server, readable by the people who run it, and in its backups, which are deleted after 7 days. Removing the network deletes its login. We never offer to keep a login for a network without encryption. For networks you connect to directly, we never receive the password.</li>
     <li><strong>Password reset and name checks:</strong> when you reset a forgotten password, or check whether a name is free while creating an account, the app sends the account name (and, for a reset, the emailed code and your new password) to our account service at push.ircage.com, which passes it to the IRC server. It doesn't store or log any of it.</li>
   </ul>
-  <p>To delete your account and its messages, email support@ircage.com from the account's address.</p>
+  <p>To delete your account, its messages, and any Always on networks and their logins, email support@ircage.com from the account's address.</p>
 
   <h2>What stays on your device</h2>
   <ul>
-    <li>Your settings, nickname, favorite rooms and the networks you added.</li>
-    <li>Saved chat history, if you leave it on. You can turn it off or delete it in Settings.</li>
-    <li>Passwords for account login and servers, kept in your device's secure keychain.</li>
+    <li>Your settings, nickname, favorite rooms and the networks you connect to directly.</li>
+    <li>Saved chat history, if you leave it on. You can turn it off or delete it in Settings. It includes what you send to a network's services, such as NickServ, which can include a password.</li>
+    <li>Passwords for networks you connect to directly, kept in your device's secure keychain and sent only to that network. Your IRCage password is kept there too and sent to our server to sign you in.</li>
   </ul>
-  <p>None of this is sent to us.</p>
+  <p>Apart from your IRCage password, as said above, none of this is sent to us. What IRCage's own network and Always on networks keep on our server is described above.</p>
 
   <h2>Photos and files you send</h2>
   <p>When you send a photo or file in a private chat, the app encrypts it on your device (AES-256) before uploading it to our server. The key, and a file's name, are only in the link you send, in a part that is never sent to the server. We store an unreadable blob that we can't open.</p>
