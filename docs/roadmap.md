@@ -1,69 +1,69 @@
 # Roadmap
 
-## v1 (MVP)
-- [x] IRC core: TLS, CAP/SASL, registration, channels, messages, commands
-- [x] Network picker and basic chat screen
-- [x] Modern chat screen: grouped messages, bubbles, dividers, composer chips
-      (redesign Phase 2)
-- [x] Navigation by screen size: phone tabs, tablet rail, iPad/Mac sidebar,
-      Mac menu bar and shortcuts (redesign Phase 3)
-- [x] Discover with room cards, categories and previews; three-step welcome
-      (redesign Phase 4)
-- [x] Room info, profile cards, grouped people, call restyle, Settings,
-      motion and an accessibility audit (redesign Phase 5)
-- [x] Room browser: search and sort LIST results, one-tap join
-- [x] Several networks at once; room browser and favorites across them
-- [x] mIRC colours and styles: shown readable on every theme, and written
-      from the composer (format menu, Cmd/Ctrl+B/I/U)
-- [x] Favorites and recent rooms; saved networks and nick (shared_preferences)
-- [x] Passwords in flutter_secure_storage
-- [x] Saved chat history on the device
-- [x] Private rooms without commands: create, settings, invite/kick/ban,
-      keep permanently (ChanServ)
-- [x] Share temporary, end-to-end encrypted pictures in private chats
-- [x] Send files (up to 25 MB) the same way, or directly with DCC
-- [x] One-to-one voice and video calls, with a browser link for other IRC apps
-- [ ] Calls: ring when the app is closed (PushKit/CallKit), group calls, screen sharing
-      (own Cloudflare Worker + R2)
-- [x] App Store safety: terms on first launch, a word filter and hidden
-      adult rooms, report messages, photos and people, ignore people
-- [x] Adaptive Cupertino touches on iOS/macOS: action sheets, alerts, Mac
-      right-click menus, haptics, native spinners
-- [x] App name and icon: **IRCage**, with its icon on iOS, Android (adaptive) and macOS
-- [x] Windows and Linux desktop builds (CI artifacts), with the same icon,
-      right-click menus, save dialogs, calls and camera as the Mac
-- [x] Mac, Windows and Linux downloads from GitHub releases, with in-app
-      update checks
-- [~] Signed downloads: the Mac app is signed and notarized (1.0.1);
-      Windows code signing still to do
-- [~] App Store (iPhone and iPad) and Google Play: ready to submit
-      ([app-store.md](app-store.md), [google-play.md](google-play.md))
-- [ ] Windows installer (MSIX) and Linux packages (Flatpak/AppImage), and
-      notifications on those desktops
+Updated Nov 30, 2026. `[x]` done, `[~]` partly done, `[ ]` to do. Released:
+1.0.0 to 1.0.2 and 1.1.0 (Nov 28). 1.2.0 isn't released; what's merged
+since is in the [CHANGELOG](../CHANGELOG.md).
 
-## v2
-- [~] Bouncer support: soju's networks open on their own, with missed
-      messages through chathistory; ZNC works as an ordinary server with a
-      password. Still to do: push notifications (soju.im/webpush), planned
-      in [features/background.md](features/background.md)
-- [x] IRCv3 chathistory: missed messages on join and reconnect, missed
-      private chats, older messages from the top of a chat
-- [x] IRCv3 typing indicator and read markers (read position synced across
-      your devices; IRC has no read receipts for others)
-- [x] Android foreground service option (Settings → Notifications → Stay
-      connected in the background)
-- [x] Local notifications for private messages and mentions (iOS,
-      Android, macOS) and fast reconnect on coming back to the app
-- [x] Themes, including a classic mIRC skin (Classic mIRC theme + Compact density)
+## Done
 
-## v3: IRCage network ([spec](features/IRCage%20Always-On%20Service%20Spec.md))
-- [~] M1 server: config, install script and integration tests done
-      ([server.md](server.md)); the VM, DNS and email sender still to set up
-- [~] M2 "Chat on IRCage" sign-up and sign-in in the app
-      ([ircage-account.md](features/ircage-account.md)); password reset
-      and sign-out still to do
-- [ ] M3 push notifications (relay + Firebase)
-- [ ] M6 trial: staying online on DALnet and EFnet for a few users (soju), before M4/M5
-- [ ] M4 delete account, operator tools
-- [ ] M5 IRCage Plus, ads, tier-sync
-- [ ] M6 outside networks for Plus (soju)
+- **Chat:** IRC core, several networks, Discover, favorites, history on the
+  device, private rooms, mIRC colours, themes, accessibility, typing and
+  read markers, chathistory.
+- **Sharing and calls:** encrypted photos and files, DCC, voice and video
+  calls.
+- **Safety:** terms, word filter, adult rooms hidden (now inside
+  run-together names too), reports, ignore.
+- **Platforms:** iOS, Android, macOS, Windows and Linux builds; Mac signed
+  and notarized.
+- **IRCage network:** server live, sign-up, sign-in, password reset,
+  sign-out, push on iPhone, mute and quiet hours (M1 to M3).
+- **The bouncer (M6 trial):** soju on the VM with IRCage logins and an IPv6
+  address per user; DALnet, EFnet and Undernet proven; one-tap Always on
+  in the app; 77 checked networks with people counts; certificate,
+  password and NickServ logins (not yet tried on a live network).
+- **App settings:** Settings → You, logins per network, no Advanced
+  options.
+
+## Now
+
+- [~] One home for your networks: the You tab, Add a network as a page, a
+      welcome on first launch only
+- [ ] **Delete my account in the app.** Accounts are created in the app, so
+      the App Store and Google Play require it. Do it before the next
+      store release.
+- [ ] Try Always on logins on Libera.Chat and DALnet from a new build
+- [ ] Update the App Store and Play privacy answers; upload `website/`
+- [ ] Register #ircage and #help; deploy picture-host
+- [ ] Push checked on a real Android phone
+- [ ] Measure memory per Always on network, and drops, for a week
+- [ ] Ask DALnet, Libera.Chat and OFTC staff about the bouncer
+- [ ] Release 1.2.0 (when you say)
+
+## Next: Plus, the bouncer as a subscription ([plans.md](plans.md), proposal)
+
+- [ ] Decide the limits (Free 1 network and 24 hours, Plus 5 networks?)
+- [ ] Tier service: plans, `/v1/me`, bouncer login by plan, limits, offline
+      after the window, warning push
+- [ ] Push notifications for Always on networks (soju Web Push)
+- [ ] RevenueCat: products, paywall, restore, webhooks (M5)
+- [ ] Open the free tier a few accounts at a time
+- [ ] Operator tools and a report inbox for the IRCage network (M4)
+
+## Next: IRCv3 ([ircv3.md](ircv3.md))
+
+- [ ] Order 1: account-notify and account-tag, invite-notify, chghost,
+      setname, standard replies, labeled-response, no-implicit-names, WHOX,
+      UTF8ONLY, STS
+- [ ] Pull request to the IRCv3 client table (IRCage under Mobile)
+- [ ] Order 2: SASL EXTERNAL and SCRAM-SHA-256, monitor, +reply, bot-mode
+
+## Later
+
+- [ ] IRCv3 drafts: redaction, reactions, multiline, metadata
+- [ ] History limits for free users, web checkout, ads
+      ([spec](features/IRCage%20Always-On%20Service%20Spec.md), M5)
+- [ ] Other IRC apps through IRCage's bouncer; log export
+- [ ] Calls: ring when the app is closed, group calls, screen sharing
+- [ ] Windows installer and code signing, Linux packages, notifications on
+      those desktops
+- [ ] A bigger server, or a second one, once the numbers say so

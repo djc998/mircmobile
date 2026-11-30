@@ -345,7 +345,7 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 
 **M4 — Moderation and compliance**
 
-- [ ] Block, report, profanity filter, delete account
+- [~] Block, report, profanity filter (done), delete account (to do: required by the stores)
 - [ ] Operator channel and report inbox
 - [ ] Privacy manifest, Data safety form, privacy policy and terms on ircage.com
 
@@ -371,8 +371,8 @@ Build in six milestones; each ships on iOS, Android and macOS together and ends 
 **M6 — Outside networks for Plus (soju)**
 
 - [ ] Ask Libera.Chat and OFTC staff about a bouncer exemption for the server's IP
-- [ ] soju on the VM, accounts tied to IRCage accounts, Plus-only, a cap of 3 outside networks per user
-- [ ] The app adds outside networks through soju for Plus users, in one tap: automatic bouncer sign-in, a server-kept list of checked networks with pinned certificates, a daily fingerprint check with alerts, and plain-words errors ([plan](../bouncer-trial.md#making-it-one-tap-plan-for-m6))
+- [~] soju on the VM, accounts tied to IRCage accounts, a cap of 3 outside networks per user (done); Plus-only (testers list for now; [proposal for Free and Plus](../plans.md))
+- [x] The app adds outside networks through soju, in one tap: automatic bouncer sign-in, a server-kept list of checked networks with pinned certificates, a daily fingerprint check with alerts, and plain-words errors ([plan](../bouncer-trial.md#making-it-one-tap-plan-for-m6))
 - [ ] Push for outside networks through the same relay (soju supports the same Web Push)
 
 **Testing**

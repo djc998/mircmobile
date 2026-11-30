@@ -1,0 +1,107 @@
+# Free and Plus: the bouncer as a subscription
+
+**Proposal, Nov 30, 2026. Not decided and not built.** It extends the plans
+in the [Always-On spec](features/IRCage%20Always-On%20Service%20Spec.md)
+(price, RevenueCat and the IRCage network's 7-day free window are decided
+there). The spec made outside networks Plus-only; this proposes a small
+free tier.
+
+## How IRCCloud does it
+
+Read from irccloud.com/pricing and /faq on Nov 30, 2026. Their page loads
+prices by script and showed none to us; the spec's $6/month and $60/year
+are **unconfirmed**.
+
+| | IRCCloud Free | IRCCloud paid | IRCage now | Proposed Free | Proposed Plus |
+|---|---|---|---|---|---|
+| Outside networks kept online | 2 | Unlimited | 3, testers only | 1 | 5 |
+| Stays online after you leave | 2 hours (permanent for the first 7 days) | Always | Always | 24 hours (always for the first 7 days) | Always |
+| IRCage's own network | n/a | n/a | Always | 7 days (decided) | Always |
+| History | Unlimited | Unlimited | 90 days (outside), 1 year (IRCage) | 7 days visible, DMs 30 | 90 days outside, 1 year IRCage |
+| Networks while the app is open | Counted above | Counted above | Unlimited | Unlimited | Unlimited |
+| Server passwords | No | Yes | Yes (Direct) | Yes (Direct) | Yes |
+| File sharing | 100 MB | Unlimited | 25 MB a file, temporary | Same as now | Same as now |
+| Other IRC apps through the bouncer | No | Yes | Works, untested | No | Yes, after testing |
+| Log export | Listed | Yes | No | No | Later |
+| Price | $0 | Unconfirmed | n/a | $0 | $1.99 / month, $19.99 / year |
+
+**Where IRCage is ahead:** unlimited Direct networks free, end-to-end
+encrypted photos and files, calls, a certificate login that keeps no
+password, its own network, price (if the figure above holds).
+**Where it's behind:** unlimited history, no web app, log export, Slack,
+teams, uploads, years of reliability, and IRCv3 coverage
+([ircv3.md](ircv3.md)).
+
+## Two limits to settle first
+
+1. **Free users must not get the server banned.** Every Always on user is a
+   connection from our address range. With IPv6, each user has an address
+   of their own. Networks without IPv6 (Undernet, QuakeNet and others) all
+   see one shared IPv4 address. So: **free Always on only on networks with
+   IPv6 and TLS** (45 of the 63 the bouncer can use), only for confirmed IRCage accounts, and only after
+   Libera.Chat, OFTC and DALnet have answered about bouncers.
+2. **We don't know what a user costs.** The VM has about 1 GB of memory.
+   Measure memory per Always on network and drops for a week before
+   letting anyone in beyond the testers. 1 and 5 are starting values and
+   live on the server, so they change without an app update.
+
+## How it's enforced
+
+soju already has the pieces (checked in its manual, Nov 30, 2026):
+
+| Need | soju |
+|---|---|
+| Networks per user | `sojuctl user update NAME -max-networks N` (enabled networks; overrides the global `max-user-networks`) |
+| Offline after the window | `sojuctl user update NAME -enabled false`: leaves every network |
+| Back when the app opens | `enable-user-on-auth true` (already set): logging in re-enables |
+| Who may log in at all | `auth http`: our relay answers 200 or 403 |
+
+A **tier service** in the push relay does the rest:
+
+- Keeps each account's plan and window; `GET /v1/me` tells the app.
+- `/v1/soju-auth` asks the plan instead of the testers file.
+- Every 15 minutes: a free user with no device connected for longer than
+  the window goes offline. The last connection time should come from
+  soju's database (what `disable-inactive-user` uses; **check the column on
+  the VM first**). When unsure, leave the user online.
+- A warning push 4 hours before ("DALnet goes offline in 4 hours"), at most
+  weekly.
+- Plan changes set `-max-networks`. Lowering it isn't known to disable
+  networks already on, so a downgrade also turns the extra ones off
+  (`network update NAME -enabled false`), never deletes them: upgrading
+  brings back the rooms. The person picks which to keep, else the most
+  recently used; 7 days' grace for a failed payment.
+- The same service enforces the IRCage network's 7-day window (Ergo), as in
+  the spec.
+
+Change on the server, not in the app: `free_networks`, `free_hours`,
+`free_first_days`, `plus_networks`.
+
+## In the app
+
+- Add sheet: "1 of 1 used", and when full, **Get Plus** beside **Only while
+  the app is open**. Today's text says 3; it must come from `/v1/me`.
+- Your networks: "Goes offline in 5 hours" on a free network.
+- Paywall (RevenueCat), Restore, Manage subscription; only when signed in
+  to IRCage. Plus belongs to the account, so it works on every device.
+- Nothing that works today without paying stops working: Direct networks,
+  calls, photos and files stay free.
+
+## Build order
+
+| Step | What | Needs |
+|---|---|---|
+| 1 | Delete my account (store rule); measure memory and drops | Nothing |
+| 2 | Ask Libera.Chat, OFTC and DALnet about a bouncer | You send the emails |
+| 3 | Tier service: plans, `/v1/me`, auth by plan, limits, sweep, warning push; testers become Plus | Step 1's numbers |
+| 4 | Push notifications for Always on networks (soju Web Push through the same relay) | Nothing; people paying expect it |
+| 5 | RevenueCat: products, paywall, webhooks, restore | Your App Store Connect and Play agreements, bank and tax details, RevenueCat account |
+| 6 | Free tier for new accounts, a few at a time | Steps 2 to 5 |
+| 7 | Web checkout, ads (the spec's M5), history limits | Later |
+
+## For you to decide
+
+1. The numbers: Free 1 network and 24 hours, Plus 5 networks?
+2. Free limited tier, or Plus-only as the spec says?
+3. Ads at launch? The spec says yes. Selling Plus first keeps "no ads, no
+   tracking" true for the launch; ads can come later.
