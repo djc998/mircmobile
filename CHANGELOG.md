@@ -12,8 +12,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Translate what I send** to write in yours and send theirs: the
   translation is shown first and only sent when you press Send again.
   By Apple's translator, or on Android by Google's on the device, which
-  asks first. Settings → Translation sets your language
-  (docs/features/translate.md).
+  asks first and shows Google's badge beside each translation. Settings →
+  Translation sets your language (docs/features/translate.md).
 - **Log in to a registered nickname on Always on networks.** The Add
   sheet (and the network's menu, for ones already added) asks for the
   account and password. On Libera.Chat and most networks IRCage makes a

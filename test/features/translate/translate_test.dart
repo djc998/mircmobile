@@ -259,6 +259,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
+    // Past the burst: the rate limiter holds it for 1.5 s.
+    await tester.pump(const Duration(seconds: 2));
     expect(said().last, 'PRIVMSG #fr :merci');
 
     // Off again.
@@ -270,7 +272,45 @@ void main() {
     await tester.enterText(field(), 'plain');
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
     expect(said().last, 'PRIVMSG #fr :plain');
+    await _end(tester);
+  });
+
+  testWidgets("Google's badge is beside its translations", (tester) async {
+    final translator = _Translator(TranslateEngine.google);
+    await _room(tester, translator);
+    Finder badge() => find.bySemanticsLabel('powered by Google Translate');
+    await _longPress(tester, 'ça va');
+    await tester.tap(find.text('Translate with Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use it'));
+    await tester.pumpAndSettle();
+    expect(badge(), findsNothing);
+    translator.answer.complete((text: 'Hi, how are you?', from: 'fr'));
+    await tester.pumpAndSettle();
+    expect(find.text('From French'), findsOneWidget);
+    expect(badge(), findsOneWidget);
+    await tester.tap(find.text('Hide translation'));
+    await tester.pumpAndSettle();
+    expect(badge(), findsNothing);
+
+    // What you send: in the preview, then under the message.
+    await tester.tap(find.byTooltip('Add a command'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Translate what I send with Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'French'));
+    await tester.pumpAndSettle();
+    translator.answer = Completer()..complete((text: 'bonsoir', from: 'en'));
+    await tester.enterText(field(), 'good evening');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(badge(), findsOneWidget);
+    await tester.tap(find.text('Send in French'));
+    await tester.pumpAndSettle();
+    expect(find.text('You wrote: good evening'), findsOneWidget);
+    expect(badge(), findsOneWidget);
     await _end(tester);
   });
 

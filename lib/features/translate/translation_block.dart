@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/translate/google_badge.dart';
 import 'package:irc_client/features/translate/message_translator.dart';
 import 'package:irc_client/features/translate/outgoing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,17 +21,24 @@ class TranslationBlock extends ConsumerWidget {
       sentOriginalsProvider.select((m) => SentOriginals.of(m, line)),
     );
     final tokens = AppTokens.of(context);
+    final engine = ref.watch(translateEngineProvider).value;
+    final google = engine == TranslateEngine.google;
     if (written != null) {
       return Padding(
         padding: const EdgeInsetsDirectional.only(start: 12, bottom: 4),
-        child: Text(
-          'You wrote: $written',
-          style: TypeScale.meta.copyWith(color: tokens.textMuted),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'You wrote: $written',
+              style: TypeScale.meta.copyWith(color: tokens.textMuted),
+            ),
+            if (google) const GoogleTranslateBadge(),
+          ],
         ),
       );
     }
     if (t == null) return const SizedBox.shrink();
-    final credit = ref.watch(translateEngineProvider).value?.credit ?? '';
     final meta = TypeScale.meta.copyWith(color: tokens.textMuted);
     final target = languageName(ref.watch(translateTargetProvider));
     return Padding(
@@ -58,10 +66,19 @@ class TranslationBlock extends ConsumerWidget {
             }, style: meta),
           },
           Wrap(
+            spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (t case Translated(:final result))
-                Text('From ${languageName(result.from)}, $credit', style: meta),
+              if (t case Translated(:final result)) ...[
+                Text(
+                  google
+                      ? 'From ${languageName(result.from)}'
+                      : 'From ${languageName(result.from)}, '
+                            '${engine?.credit ?? ''}',
+                  style: meta,
+                ),
+                if (google) const GoogleTranslateBadge(),
+              ],
               TextButton(
                 onPressed: () =>
                     ref.read(lineTranslationsProvider.notifier).hide(line),

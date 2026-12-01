@@ -76,6 +76,8 @@ flutter:
   # committed; docs/push.md).
   assets:
     - assets/firebase/
+    # Google's translation badge, unaltered (docs/features/translate.md).
+    - assets/google_translate/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

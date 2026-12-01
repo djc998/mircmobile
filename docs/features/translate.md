@@ -45,8 +45,10 @@ from the manifest: it starts at the first translation, after the dialog.
 
 **Google's rules:** the button wording and "powered by Google Translate" are
 there, and the disclaimer (dialog, Settings, support page); it's not offered
-in rooms whose name is adult. **Still missing: the badge graphic**, which
-must be beside each translation. Messages themselves can still be adult or
+in rooms whose name is adult. Its badge (`assets/google_translate/`, Google's
+files unaltered: color on light, white on dark) is beside each translation:
+under a message, in the preview before sending and under what you sent.
+Messages themselves can still be adult or
 hateful, which we can't rule out; read the branding rules before release.
 
 ## Measured (Nov 30, 2026)

@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/core/theme/tokens.dart';
+import 'package:irc_client/features/translate/google_badge.dart';
 import 'package:irc_client/features/translate/message_translator.dart';
 import 'package:irc_client/features/translate/outgoing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,6 +99,15 @@ class OutgoingPanel extends ConsumerWidget {
                           ? meta
                           : TypeScale.body.copyWith(color: tokens.textPrimary),
                     ),
+                    if (draft.text != null &&
+                        ref.watch(translateEngineProvider).value ==
+                            TranslateEngine.google)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: GoogleTranslateBadge(
+                          background: tokens.surfaceOverlay,
+                        ),
+                      ),
                     if (draft.missing.isNotEmpty)
                       Text(
                         'Not in the translation: ${draft.missing.join(', ')}',

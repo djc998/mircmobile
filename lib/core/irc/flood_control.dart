@@ -4,6 +4,8 @@ library;
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:clock/clock.dart';
+
 /// A token bucket: up to [burst] lines go out immediately, then one line
 /// every [interval].
 class FloodControl {
@@ -18,7 +20,8 @@ class FloodControl {
   final Duration interval;
 
   final Queue<String> _queue = Queue();
-  final Stopwatch _clock = Stopwatch()..start();
+  // The same clock as [Timer]'s, which tests control.
+  final Stopwatch _clock = clock.stopwatch()..start();
   double _tokens;
   Duration _last = Duration.zero;
   Timer? _timer;
