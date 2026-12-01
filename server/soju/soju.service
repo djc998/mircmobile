@@ -9,6 +9,9 @@ Wants=network-online.target
 Type=simple
 User=soju
 Group=soju
+# People type the addresses soju connects to: keep it off this server's own
+# services, the cloud's, and ports that aren't IRC.
+ExecStartPre=+/usr/local/sbin/ircage-soju-firewall
 ExecStart=/usr/local/bin/soju -config /etc/soju/config
 # soju reloads its config and TLS certificate on SIGHUP.
 ExecReload=/bin/kill -HUP $MAINPID

@@ -1,0 +1,30 @@
+#!/bin/bash
+# What soju may connect to (run as root before soju starts; soju.service).
+# Its users type addresses, so without this someone could reach services
+# that trust this machine: Ergo's plaintext port (no account needed from
+# localhost), the login checks, the cloud's metadata server. Only new
+# connections soju opens are looked at, not the ones people make to it.
+set -euo pipefail
+UID_SOJU=$(id -u soju)
+
+rules() { # command, then the addresses to refuse
+  local ipt=$1
+  shift
+  "$ipt" -w -N IRCAGE-SOJU 2>/dev/null || "$ipt" -w -F IRCAGE-SOJU
+  # Name lookups (systemd-resolved, or Google Cloud's own address).
+  "$ipt" -w -A IRCAGE-SOJU -p udp --dport 53 -j RETURN
+  "$ipt" -w -A IRCAGE-SOJU -p tcp --dport 53 -j RETURN
+  # Login checks (the push relay).
+  [ "$ipt" = ip6tables ] ||
+    "$ipt" -w -A IRCAGE-SOJU -d 127.0.0.1 -p tcp --dport 8090 -j RETURN
+  local net
+  for net in "$@"; do "$ipt" -w -A IRCAGE-SOJU -d "$net" -j REJECT; done
+  # No mail, SSH or web servers.
+  "$ipt" -w -A IRCAGE-SOJU -p tcp --dport 1:1023 -j REJECT
+  "$ipt" -w -C OUTPUT -m owner --uid-owner "$UID_SOJU" -m conntrack --ctstate NEW -j IRCAGE-SOJU 2>/dev/null ||
+    "$ipt" -w -I OUTPUT 1 -m owner --uid-owner "$UID_SOJU" -m conntrack --ctstate NEW -j IRCAGE-SOJU
+}
+
+rules iptables 0.0.0.0/8 127.0.0.0/8 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 \
+  172.16.0.0/12 192.168.0.0/16 224.0.0.0/4
+rules ip6tables ::/128 ::1/128 ::ffff:0:0/96 fe80::/10 fc00::/7 ff00::/8

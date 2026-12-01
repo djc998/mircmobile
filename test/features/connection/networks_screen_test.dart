@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:irc_client/app/app.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/irc/irc_transport.dart';
@@ -10,6 +13,7 @@ import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/connection/presentation/add_network_sheet.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/ircage/application/ircage_bouncer.dart';
+import 'package:irc_client/features/ircage/data/always_on_access.dart';
 import 'package:irc_client/features/ircage/data/outside_networks.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,9 +37,39 @@ class _Transport implements IrcTransport {
 }
 
 class _Networks extends OutsideNetworksService {
+  _Networks([this.list]);
+
+  final List<OutsideNetwork>? list;
+
   @override
-  Future<List<OutsideNetwork>> fetch() async => _list;
+  Future<List<OutsideNetwork>> fetch() async => list ?? _list;
 }
+
+class _Access extends AlwaysOnAccessService {
+  _Access(this.answers);
+
+  /// One per question; the last is repeated.
+  final List<AlwaysOnAccess> answers;
+  final List<String?> asked = [];
+
+  @override
+  Future<AlwaysOnAccess> fetch(IrcageCredentials? creds) async {
+    asked.add(creds?.account);
+    return answers.length > 1 ? answers.removeAt(0) : answers.single;
+  }
+}
+
+const _tester = AlwaysOnAccess(state: AlwaysOnState.open, networks: 3);
+const _member = AlwaysOnAccess(
+  state: AlwaysOnState.open,
+  networks: 1,
+  anyNetwork: false,
+);
+const _full = AlwaysOnAccess(
+  state: AlwaysOnState.full,
+  networks: 1,
+  anyNetwork: false,
+);
 
 final String _fp = List.filled(64, 'AB').join(':');
 final List<OutsideNetwork> _list = [
@@ -420,6 +454,7 @@ void main() {
           keyValueStoreProvider.overrideWithValue(store),
           secretStoreProvider.overrideWithValue(secrets),
           outsideNetworksServiceProvider.overrideWithValue(_Networks()),
+          alwaysOnAccessServiceProvider.overrideWithValue(_Access([_tester])),
           transportFactoryProvider.overrideWithValue((
             host,
             port, {
@@ -684,6 +719,131 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
+
+  test('who may keep a network Always on', () {
+    final libera = _list.first;
+    const v6 = OutsideNetwork(
+      id: 'oftc',
+      name: 'OFTC',
+      addr: 'ircs://irc.oftc.net:6697',
+      tls: true,
+      ipv6: true,
+    );
+    String? why(OutsideNetwork n, AlwaysOnAccess a, {int used = 0}) =>
+        alwaysOnUnavailable(n, access: a, used: used, alreadyOn: false);
+    expect(why(v6, _member), isNull);
+    expect(why(libera, _member), contains('for now'));
+    expect(why(libera, _tester, used: 2), isNull);
+    expect(why(v6, _tester, used: 3), contains('3 networks'));
+    expect(why(v6, _member, used: 1), contains('1 network always on'));
+    expect(why(v6, _full), contains('places are taken'));
+    expect(
+      why(v6, const AlwaysOnAccess(state: AlwaysOnState.blocked)),
+      contains('your IRCage account'),
+    );
+    // Not known: the server decides.
+    expect(why(libera, const AlwaysOnAccess(), used: 9), isNull);
+    for (final (json, state, networks, any) in [
+      ({'access': 'open', 'networks': 1, 'any': false}, 'open', 1, false),
+      ({'access': 'member', 'networks': 2, 'any': false}, 'open', 2, false),
+      ({'access': 'tester', 'networks': 3, 'any': true}, 'open', 3, true),
+      ({'access': 'full', 'networks': 1, 'any': false}, 'full', 1, false),
+      ({'access': 'soon'}, 'unknown', null, true),
+      (null, 'unknown', null, true),
+    ]) {
+      final a = AlwaysOnAccess.fromJson(json);
+      expect((a.state.name, a.networks, a.anyNetwork), (state, networks, any));
+    }
+  });
+
+  test('the question carries the login, or none', () async {
+    final seen = <http.Request>[];
+    final service = AlwaysOnAccessService(
+      client: MockClient((r) async {
+        seen.add(r);
+        return http.Response('{"access":"open","networks":1,"any":false}', 200);
+      }),
+    );
+    await service.fetch(null);
+    await service.fetch(const IrcageCredentials(account: 'Dj', password: 'pé'));
+    expect(
+      seen.first.url.toString(),
+      'https://push.ircage.com/v1/bouncer/access',
+    );
+    expect(seen.first.headers.containsKey('authorization'), isFalse);
+    expect(
+      seen.last.headers['authorization'],
+      'Basic ${base64Encode(utf8.encode('Dj:pé'))}',
+    );
+  });
+
+  for (final (name, answers, says) in [
+    ('full before', [_full], 'All places are taken right now'),
+    ('full meanwhile', [_member, _full], 'Always on is full'),
+  ]) {
+    testWidgets('Always on $name: it says so', (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = MemoryKeyValueStore({
+        'customNetworks':
+            '[{"host":"irc.libera.chat","name":"Libera.Chat","port":6697,'
+            '"useTls":true}]',
+        'savedConnection': '{"nick":"newdj","networkHost":""}',
+      });
+      final secrets = MemorySecretStore();
+      await IrcageAccountRepository(
+        store,
+        secrets,
+      ).save(const IrcageCredentials(account: 'newdj', password: 'pw'));
+      final hosts = <String>[];
+      final access = _Access([...answers]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            keyValueStoreProvider.overrideWithValue(store),
+            secretStoreProvider.overrideWithValue(secrets),
+            outsideNetworksServiceProvider.overrideWithValue(
+              _Networks([
+                const OutsideNetwork(
+                  id: 'libera',
+                  name: 'Libera.Chat',
+                  addr: 'ircs://irc.libera.chat:6697',
+                  tls: true,
+                  ipv6: true,
+                ),
+              ]),
+            ),
+            alwaysOnAccessServiceProvider.overrideWithValue(access),
+            transportFactoryProvider.overrideWithValue((
+              host,
+              port, {
+              required useTls,
+              trustedFingerprints = const {},
+            }) {
+              hosts.add(host);
+              return _Transport();
+            }),
+          ],
+          child: const IrcApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await showYou(tester);
+      await networkMenu(tester, 'Libera.Chat', 'Stay online with IRCage');
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pump();
+      expect(access.asked, everyElement('newdj'));
+      expect(find.textContaining(says), findsOneWidget);
+      // Full before: the bouncer isn't tried. Either way it isn't marked
+      // used, so it's not opened again with IRCage.
+      expect(hosts.contains(ircageBouncerHost), name == 'full meanwhile');
+      expect(store.getString('ircageBouncerUsed'), isNull);
+      expect(find.text('Direct'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   testWidgets('wide windows: the list as a grid', (tester) async {
     tester.view.physicalSize = const Size(1280, 900);

@@ -6,12 +6,9 @@ library;
 
 import 'package:irc_client/core/irc/formatting.dart';
 import 'package:irc_client/core/theme/tokens.dart';
+import 'package:irc_client/features/ircage/data/always_on_access.dart';
 import 'package:irc_client/features/ircage/data/outside_networks.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// At most this many networks Always on per person (soju's
-/// max-user-networks).
-const int maxAlwaysOn = 3;
 
 /// What the person chose: a nickname, Always on or Direct, and an optional
 /// login to a registered nickname (Direct: kept on the device only; Always
@@ -22,9 +19,11 @@ typedef AddNetworkChoice = ({
   ({String account, String password})? login,
 });
 
-/// Why Always on can't be picked for a network, or null when it can.
+/// Why Always on can't be picked for a network, or null when it can (or
+/// when [access] isn't known: the server decides).
 String? alwaysOnUnavailable(
   OutsideNetwork network, {
+  required AlwaysOnAccess access,
   required int used,
   required bool alreadyOn,
 }) {
@@ -33,11 +32,24 @@ String? alwaysOnUnavailable(
         'own certificate.';
   }
   if (alreadyOn) return null;
-  if (used >= maxAlwaysOn) {
-    return 'You have $maxAlwaysOn networks always on, the most for now. '
-        'Remove one to add another.';
+  switch (access.state) {
+    case AlwaysOnState.full:
+      return 'All places are taken right now. Try again another day.';
+    case AlwaysOnState.blocked:
+      return 'Not available for your IRCage account. Contact support if '
+          "that's a mistake.";
+    case AlwaysOnState.open:
+    case AlwaysOnState.unknown:
   }
-  return null;
+  if (!access.anyNetwork && !(network.tls && network.ipv6)) {
+    return 'Not available for ${network.name} for now.';
+  }
+  return switch (access.networks) {
+    final max? when used >= max =>
+      'You have $max network${max == 1 ? '' : 's'} always on, the most for '
+          'now. Remove one to add another.',
+    _ => null,
+  };
 }
 
 /// Asks how to add [network]. [signedIn] is whether there's an IRCage
@@ -50,12 +62,14 @@ Future<AddNetworkChoice?> showAddNetworkSheet(
   required String nick,
   required bool signedIn,
   required int used,
+  AlwaysOnAccess access = const AlwaysOnAccess(),
 }) {
   final form = _AddNetworkForm(
     network: network,
     nick: nick,
     signedIn: signedIn,
     used: used,
+    access: access,
   );
   if (MediaQuery.sizeOf(context).width >= wideLayoutWidth) {
     return showDialog<AddNetworkChoice>(
@@ -76,6 +90,12 @@ Future<AddNetworkChoice?> showAddNetworkSheet(
     builder: (_) => form,
   );
 }
+
+/// "0 of 1 used", and that the limit may change.
+String _limitNote(AlwaysOnAccess access, int used) => switch (access.networks) {
+  final max? => '$used of $max used; the limit may change.',
+  null => '',
+};
 
 /// What happens to a login on an Always on network, in plain words; null
 /// when the bouncer can't log in there.
@@ -103,12 +123,14 @@ class _AddNetworkForm extends StatefulWidget {
     required this.nick,
     required this.signedIn,
     required this.used,
+    required this.access,
   });
 
   final OutsideNetwork network;
   final String nick;
   final bool signedIn;
   final int used;
+  final AlwaysOnAccess access;
 
   @override
   State<_AddNetworkForm> createState() => _AddNetworkFormState();
@@ -118,6 +140,7 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
   late final _nick = TextEditingController(text: widget.nick);
   late final String? _unavailable = alwaysOnUnavailable(
     widget.network,
+    access: widget.access,
     used: widget.used,
     alreadyOn: false,
   );
@@ -174,7 +197,7 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
         _unavailable ??
         (widget.signedIn
             ? 'Keeps your rooms and messages while the app is closed. '
-                  '${widget.used} of $maxAlwaysOn used.'
+                  '${_limitNote(widget.access, widget.used)}'
             : 'Keeps your rooms and messages while the app is closed. '
                   'Needs a free IRCage account; you sign in next.');
     return SingleChildScrollView(

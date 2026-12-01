@@ -45,7 +45,9 @@ jobs:
       - if: failure()
         run: cat ergo.log
       - name: Install script syntax
-        run: for f in server/irc/install.sh server/irc/ircage-backup server/irc/ircage-alerts tool/ergo_test_server.sh; do bash -n "$f"; done
+        run: for f in server/irc/install.sh server/irc/ircage-backup server/irc/ircage-alerts server/soju/ircage-soju-firewall tool/ergo_test_server.sh; do bash -n "$f"; done
+      - name: What the bouncer may connect to
+        run: sudo tool/soju_firewall_test.sh
 
   picture-host:
     runs-on: ubuntu-latest

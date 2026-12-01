@@ -131,9 +131,9 @@ Future<AddResult> addOutsideNetwork(
   if (await openIrcageBouncer(container) == BouncerOpen.notSignedIn) {
     return AddResult.notSignedIn;
   }
-  await container.read(keyValueStoreProvider).setString(_usedKey, '1');
   final session = await _connected(container, wait);
   if (session == null) return AddResult.notReachable;
+  await container.read(keyValueStoreProvider).setString(_usedKey, '1');
   session.client.sendRaw(
     'PRIVMSG BouncerServ :${createCommand(network, nick: nick)}',
   );

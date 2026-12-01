@@ -11,7 +11,11 @@ sqlite3 /var/lib/ergo/history.db ".backup '$DEST/history-$STAMP.db'"
 # Accounts and channels: Ergo's datastore is append-only, so a copy is fine.
 cp /var/lib/ergo/ircd.db "$DEST/ircd-$STAMP.db"
 gzip -f "$DEST/history-$STAMP.db" "$DEST/ircd-$STAMP.db"
-# The bouncer trial's users, networks and messages, when it's installed.
+# Always on: soju's users, networks and messages, and who has a place.
+if [ -f /var/lib/ircage-push/bouncer-members.json ]; then
+  cp /var/lib/ircage-push/bouncer-members.json "$DEST/bouncer-members-$STAMP.json"
+  gzip -f "$DEST/bouncer-members-$STAMP.json"
+fi
 if [ -f /var/lib/soju/main.db ]; then
   sqlite3 /var/lib/soju/main.db ".backup '$DEST/soju-$STAMP.db'"
   gzip -f "$DEST/soju-$STAMP.db"
