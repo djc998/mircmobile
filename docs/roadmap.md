@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated Nov 30, 2026. `[x]` done, `[~]` partly done, `[ ]` to do. Released:
+Updated Dec 1, 2026. `[x]` done, `[~]` partly done, `[ ]` to do. Released:
 1.0.0 to 1.0.2 and 1.1.0 (Nov 28). 1.2.0 isn't released; what's merged
 since is in the [CHANGELOG](../CHANGELOG.md).
 
@@ -48,14 +48,20 @@ since is in the [CHANGELOG](../CHANGELOG.md).
 
 ## Next: Plus, the bouncer as a subscription ([plans.md](plans.md))
 
-- [x] Limits decided: Free 1 network for 24 hours (always for the first 7
-      days), Plus 5 networks always
+- [x] Limits decided: Free 2 networks for 2 hours (always for the first 7
+      days), Plus unlimited with fair use (10, 25 on request)
+- [ ] **New bouncer server** (high priority): Oracle free, patched soju,
+      PostgreSQL, a verified ID per user, limits per network, load test,
+      then moving Always on
+      ([spec](features/ircage_dual_stack_bouncer_specification.md#roadmap))
+- [ ] Networks and abuse page, then exemption emails, before subscriptions
 - [ ] Tier service: plans, `/v1/me`, bouncer login by plan, limits, offline
       after the window, warning push
 - [ ] Push notifications for Always on networks (soju Web Push)
 - [ ] RevenueCat: products, paywall, restore, webhooks (M5)
-- [ ] Ads for free users, all removed by Plus; check AdMob's rules on chat,
-      then consent, ATT and the store and privacy texts in the same release
+- [ ] Ads for free users, all removed by Plus, not AdMob: a provider's
+      written permission first, then consent, ATT and the store and privacy
+      texts in the same release
 - [ ] Open the free tier a few accounts at a time
 - [ ] Operator tools and a report inbox for the IRCage network (M4)
 
