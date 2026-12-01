@@ -16,6 +16,8 @@
 //   BOUNCER_CAP       how many others may use it (/etc/ircage-push/bouncer-cap)
 //   BOUNCER_BLOCKED   who may not (/etc/ircage-push/bouncer-blocked)
 //   BOUNCER_MEMBERS   who has a place (/var/lib/ircage-push/bouncer-members.json)
+//   BOUNCER_SECRET    what the bouncer's own server proves itself with
+//                     (/etc/ircage-push/bouncer-secret; docs/bouncer-server.md)
 //   BOUNCER_NETWORKS  the outside networks offered (/opt/ircage-push/bouncer-networks.json)
 //   BOUNCER_PINS      fingerprints re-pinned since (/etc/ircage-push/bouncer-pins.json)
 //   NETWORK_USERS     user counts refreshed since (/etc/ircage-push/network-users.json)
@@ -35,6 +37,7 @@ import {
 import { createNetworkList, readNetworks } from './src/networks.js';
 import { askNickServ, checkLogin } from './src/nickserv.js';
 import { createRelay } from './src/relay.js';
+import { createBouncerServers } from './src/servers.js';
 import { FileStore } from './src/store.js';
 
 const env = process.env;
@@ -60,8 +63,9 @@ const textOr = (file, fallback) => {
     return fallback;
   }
 };
+const testers = () => readTesters(textOr(env.BOUNCER_TESTERS ?? '/etc/ircage-push/bouncer-testers', ''));
 const places = createPlaces({
-  testers: () => readTesters(textOr(env.BOUNCER_TESTERS ?? '/etc/ircage-push/bouncer-testers', '')),
+  testers,
   blocked: () => readTesters(textOr(env.BOUNCER_BLOCKED ?? '/etc/ircage-push/bouncer-blocked', '')),
   members: new MembersFile(env.BOUNCER_MEMBERS ?? '/var/lib/ircage-push/bouncer-members.json'),
   cap: () => readCap(textOr(env.BOUNCER_CAP ?? '/etc/ircage-push/bouncer-cap', '0')),
@@ -74,6 +78,11 @@ const bouncerAuth = createBouncerAuth(login);
 
 const handle = createRelay({
   bouncerAccess: createBouncerAccess(login),
+  bouncerServers: createBouncerServers({
+    secret: () => textOr(env.BOUNCER_SECRET ?? '/etc/ircage-push/bouncer-secret', ''),
+    testers,
+    login: bouncerAuth,
+  }),
   store,
   send,
   publicUrl: env.PUBLIC_URL ?? 'https://push.ircage.com',

@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **A server of its own for Always on** (not in use yet): installer for
+  Ubuntu, soju with patches (right ident for everyone, `uid` names, paced
+  reconnecting) on PostgreSQL, logins checked by the push relay with a
+  shared secret, commands to find and switch off a person, alerts when a
+  network refuses someone, and an install and load test in CI
+  (docs/bouncer-server.md).
 - **Register a nickname** on a network, from its menu in Your networks or
   the Add sheet: password and email, then the emailed code, with NickServ's
   replies shown. Then Always on in one tap. A password NickServ repeats back

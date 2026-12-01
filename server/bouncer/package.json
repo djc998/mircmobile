@@ -1,0 +1,8 @@
+{
+  "name": "ircage-bouncer",
+  "private": true,
+  "type": "module",
+  "description": "What runs beside soju on the bouncer's own server (docs/bouncer-server.md).",
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}

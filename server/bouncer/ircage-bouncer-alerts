@@ -1,0 +1,48 @@
+#!/bin/bash
+# Emails when the bouncer needs attention. Every 15 minutes from cron
+# (install.sh); each warning at most once a day. Settings:
+# /etc/ircage-bouncer/alerts.env.
+set -euo pipefail
+. /etc/ircage-bouncer/alerts.env
+STATE=/var/lib/ircage-bouncer-alerts
+mkdir -p "$STATE"
+
+warn() { # key, message
+  local mark
+  mark="$STATE/$1-$(date -u +%Y-%m-%d)"
+  [ -e "$mark" ] && return 0
+  touch "$mark"
+  find "$STATE" -type f -name '*-20*' -mtime +2 -delete
+  # The subject is one line; the rest is the text.
+  printf 'From: IRCage bouncer <%s>\r\nTo: %s\r\nSubject: [bouncer.ircage.com] %s\r\n\r\n%s\r\n' \
+    "$ALERT_FROM" "$ALERT_TO" "${2%%$'\n'*}" "$2" |
+    curl -fsS --ssl-reqd "smtps://$SMTP_HOST:465" \
+      --user "$SMTP_USERNAME:$SMTP_PASSWORD" \
+      --mail-from "$ALERT_FROM" --mail-rcpt "$ALERT_TO" --upload-file - ||
+    rm -f "$mark"
+}
+
+for s in soju postgresql ircage-bouncer-login; do
+  systemctl is-active --quiet "$s" || warn "$s" "$s is not running (systemctl status $s)."
+done
+
+disk=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+[ "$disk" -ge 70 ] && warn disk "The disk is ${disk}% full (docs/bouncer-server.md)."
+mem=$(free | awk '/^Mem:/ { printf "%d", ($2 - $7) * 100 / $2 }')
+[ "$mem" -ge 85 ] && warn memory "Memory is ${mem}% used."
+# Oracle may take back a free machine that's under 20% for 7 days.
+[ "$mem" -lt 22 ] && warn idle "Memory is only ${mem}% used; Oracle may take back an idle free machine."
+
+# What networks refused, in soju's log since last time.
+SINCE=$(cat "$STATE/since" 2>/dev/null || echo '1 hour ago')
+NOW=$(date '+%Y-%m-%d %H:%M:%S')
+refused=$(journalctl -u soju --since "$SINCE" --until "$NOW" -o cat --no-pager 2>/dev/null |
+  grep -iE '[gkz]-?line|banned|too many (connections|clones|sessions)|throttled|not allowed to connect|excess flood' |
+  tail -20 || true)
+echo "$NOW" >"$STATE/since"
+[ -n "$refused" ] && warn refused "A network refused someone.
+$refused"
+if journalctl -u soju --since "$SINCE" --until "$NOW" -o cat --no-pager 2>/dev/null | grep -q 'failed to append message'; then
+  warn history "soju couldn't store messages (journalctl -u soju | grep append)."
+fi
+exit 0

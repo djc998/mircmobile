@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: IRCage <noreply@ircage.com>
+Date: Tue, 1 Dec 2026 11:29:26 -0500
+Subject: [PATCH] identd: wait a moment for a connection that isn't stored yet
+
+Servers ask as soon as the connection is there, sometimes before the
+dialer returned.
+---
+ identd/identd.go      | 24 ++++++++++++++++++++----
+ identd/identd_test.go | 19 +++++++++++++++++++
+ 2 files changed, 39 insertions(+), 4 deletions(-)
+
+diff --git a/identd/identd.go b/identd/identd.go
+index 383adc4..7eed0a4 100644
+--- a/identd/identd.go
++++ b/identd/identd.go
+@@ -13,7 +13,11 @@ import (
+ 	"time"
+ )
+ 
+-var identdTimeout = 10 * time.Second
++var (
++	identdTimeout    = 10 * time.Second
++	identdRetries    = 10
++	identdRetryDelay = 50 * time.Millisecond
++)
+ 
+ type identKey struct {
+ 	remoteHost string
+@@ -80,6 +84,20 @@ func (s *Identd) Delete(remoteAddr, localAddr string) {
+ 	s.lock.Unlock()
+ }
+ 
++// wait looks up a connection. Servers can ask about one before Store is
++// called for it, so a missing one is looked for again for a moment.
++func (s *Identd) wait(k identKey) string {
++	for i := 0; ; i++ {
++		s.lock.RLock()
++		ident := s.entries[k]
++		s.lock.RUnlock()
++		if ident != "" || i == identdRetries {
++			return ident
++		}
++		time.Sleep(identdRetryDelay)
++	}
++}
++
+ func (s *Identd) Serve(ln net.Listener) error {
+ 	for {
+ 		conn, err := ln.Accept()
+@@ -129,9 +147,7 @@ func (s *Identd) handle(c net.Conn) {
+ 			localPort:  localPort,
+ 		}
+ 
+-		s.lock.RLock()
+-		ident := s.entries[k]
+-		s.lock.RUnlock()
++		ident := s.wait(k)
+ 
+ 		if ident == "" {
+ 			fmt.Fprintf(c, "%s : ERROR : NO-USER\r\n", l)
+diff --git a/identd/identd_test.go b/identd/identd_test.go
+index 06569f5..73da35a 100644
+--- a/identd/identd_test.go
++++ b/identd/identd_test.go
+@@ -6,6 +6,7 @@ import (
+ 	"net"
+ 	"strings"
+ 	"testing"
++	"time"
+ )
+ 
+ // ask sends an ident query from 127.0.0.1 to [host] about the given ports.
+@@ -55,3 +56,21 @@ func TestIdentd_localAddress(t *testing.T) {
+ 		t.Errorf("unknown: got %q, want %q", got, want)
+ 	}
+ }
++
++func TestIdentd_askedEarly(t *testing.T) {
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	s := New()
++	go s.Serve(ln)
++
++	go func() {
++		time.Sleep(100 * time.Millisecond)
++		s.Store("127.0.0.1:6697", "127.0.0.1:40000", "uid1")
++	}()
++	if got, want := ask(t, ln, "127.0.0.1", 40000, 6697), "40000, 6697 : USERID : UNKNOWN : uid1"; got != want {
++		t.Errorf("got %q, want %q", got, want)
++	}
++}
+-- 
+2.43.0
+

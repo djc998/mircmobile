@@ -1,0 +1,13 @@
+#!/bin/bash
+# Nightly copy of the bouncer's database, kept 7 days on this server. It has
+# people's saved network logins, so it's for root only. Not a copy
+# elsewhere: docs/bouncer-server.md, Backups.
+set -euo pipefail
+umask 077
+DEST=/var/backups/ircage-bouncer
+mkdir -p "$DEST"
+STAMP=$(date -u +%Y-%m-%d)
+runuser -u soju -- pg_dump -Fc soju >"$DEST/soju-$STAMP.dump.new"
+mv "$DEST/soju-$STAMP.dump.new" "$DEST/soju-$STAMP.dump"
+cp /etc/ircage-bouncer/blocked "$DEST/blocked-$STAMP"
+find "$DEST" -type f -mtime +7 -delete

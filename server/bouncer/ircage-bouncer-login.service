@@ -1,0 +1,24 @@
+# Passes soju's login checks to the push relay (login.js). Installed by
+# server/bouncer/install.sh.
+[Unit]
+Description=IRCage bouncer login checks
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ircage-login
+Group=ircage-login
+EnvironmentFile=/etc/ircage-bouncer/bouncer.env
+ExecStart=/usr/bin/node /opt/ircage-bouncer/login.js
+Restart=always
+RestartSec=5
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

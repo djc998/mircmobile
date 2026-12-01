@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: IRCage <noreply@ircage.com>
+Date: Tue, 1 Dec 2026 11:13:22 -0500
+Subject: [PATCH] identd: tell users apart by their local address
+
+With upstream-user-ip, two users can use the same local port to reach the
+same server; the later one's ident was sent for both.
+---
+ identd/identd.go      | 13 ++++++++--
+ identd/identd_test.go | 57 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 68 insertions(+), 2 deletions(-)
+ create mode 100644 identd/identd_test.go
+
+diff --git a/identd/identd.go b/identd/identd.go
+index afd4943..383adc4 100644
+--- a/identd/identd.go
++++ b/identd/identd.go
+@@ -18,7 +18,10 @@ var identdTimeout = 10 * time.Second
+ type identKey struct {
+ 	remoteHost string
+ 	remotePort int
+-	localPort  int
++	// With per-user source addresses, two users can use the same local port
++	// to reach the same server.
++	localHost string
++	localPort int
+ }
+ 
+ func newIdentKey(remoteAddr, localAddr string) (*identKey, error) {
+@@ -26,13 +29,14 @@ func newIdentKey(remoteAddr, localAddr string) (*identKey, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	_, localPort, err := splitHostPort(localAddr)
++	localHost, localPort, err := splitHostPort(localAddr)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	return &identKey{
+ 		remoteHost: remoteHost,
+ 		remotePort: remotePort,
++		localHost:  localHost,
+ 		localPort:  localPort,
+ 	}, nil
+ }
+@@ -94,6 +98,10 @@ func (s *Identd) handle(c net.Conn) {
+ 	if err != nil {
+ 		return
+ 	}
++	localHost, _, err := net.SplitHostPort(c.LocalAddr().String())
++	if err != nil {
++		return
++	}
+ 
+ 	scanner := bufio.NewScanner(c)
+ 
+@@ -117,6 +125,7 @@ func (s *Identd) handle(c net.Conn) {
+ 		k := identKey{
+ 			remoteHost: remoteHost,
+ 			remotePort: remotePort,
++			localHost:  localHost,
+ 			localPort:  localPort,
+ 		}
+ 
+diff --git a/identd/identd_test.go b/identd/identd_test.go
+new file mode 100644
+index 0000000..06569f5
+--- /dev/null
++++ b/identd/identd_test.go
+@@ -0,0 +1,57 @@
++package identd
++
++import (
++	"bufio"
++	"fmt"
++	"net"
++	"strings"
++	"testing"
++)
++
++// ask sends an ident query from 127.0.0.1 to [host] about the given ports.
++func ask(t *testing.T, ln net.Listener, host string, localPort, remotePort int) string {
++	t.Helper()
++	_, port, _ := net.SplitHostPort(ln.Addr().String())
++	c, err := net.Dial("tcp", net.JoinHostPort(host, port))
++	if err != nil {
++		t.Skipf("no address %v here: %v", host, err)
++	}
++	defer c.Close()
++	fmt.Fprintf(c, "%d, %d\r\n", localPort, remotePort)
++	l, err := bufio.NewReader(c).ReadString('\n')
++	if err != nil {
++		t.Fatal(err)
++	}
++	return strings.TrimSpace(l)
++}
++
++func TestIdentd_localAddress(t *testing.T) {
++	ln, err := net.Listen("tcp", "[::]:0")
++	if err != nil {
++		t.Skip(err)
++	}
++	defer ln.Close()
++	s := New()
++	go s.Serve(ln)
++
++	// Two users, same local port, same server; told apart by their address.
++	s.Store("[::1]:6697", "[::1]:40000", "uid1")
++	s.Store("[::1]:6697", "[fd00::2]:40000", "uid2")
++	s.Store("127.0.0.1:6697", "127.0.0.1:40000", "uid3")
++
++	if got, want := ask(t, ln, "::1", 40000, 6697), "40000, 6697 : USERID : UNKNOWN : uid1"; got != want {
++		t.Errorf("IPv6: got %q, want %q", got, want)
++	}
++	if got, want := ask(t, ln, "127.0.0.1", 40000, 6697), "40000, 6697 : USERID : UNKNOWN : uid3"; got != want {
++		t.Errorf("IPv4: got %q, want %q", got, want)
++	}
++
++	// One user going leaves the other's entry.
++	s.Delete("[::1]:6697", "[fd00::2]:40000")
++	if got, want := ask(t, ln, "::1", 40000, 6697), "40000, 6697 : USERID : UNKNOWN : uid1"; got != want {
++		t.Errorf("after delete: got %q, want %q", got, want)
++	}
++	if got, want := ask(t, ln, "::1", 40001, 6697), "40001, 6697 : ERROR : NO-USER"; got != want {
++		t.Errorf("unknown: got %q, want %q", got, want)
++	}
++}
+-- 
+2.43.0
+

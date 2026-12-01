@@ -1,0 +1,21 @@
+# soju on the bouncer's own server (docs/bouncer-server.md). Written by
+# server/bouncer/install.sh to /etc/soju/config; @...@ values are filled in.
+listen ircs://:6698
+listen unix+admin:///run/soju/admin
+# Tells networks which user is which (uid<number>).
+listen ident://
+hostname @DOMAIN@
+title "IRCage Always on"
+tls /etc/soju/tls/fullchain.pem /etc/soju/tls/privkey.pem
+db postgres "host=/var/run/postgresql dbname=soju user=soju sslmode=disable"
+message-store db
+message-expiry 90d
+disable-inactive-user 30d
+enable-user-on-auth true
+# Logins are IRCage accounts, checked by the push relay on the other server
+# (ircage-bouncer-login passes them on).
+auth http http://127.0.0.1:8090/v1/soju-auth
+max-user-networks 1
+# After a restart, people reconnect to a network one after another.
+upstream-connect-delay 2s
+upstream-user-ip @IPV6_RANGE@

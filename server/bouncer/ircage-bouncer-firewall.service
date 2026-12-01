@@ -1,0 +1,12 @@
+[Unit]
+Description=IRCage: the ports people and IRC networks use
+After=netfilter-persistent.service
+Before=soju.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/local/sbin/ircage-bouncer-firewall
+
+[Install]
+WantedBy=multi-user.target
