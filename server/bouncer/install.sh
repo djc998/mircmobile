@@ -132,7 +132,7 @@ if [ "$(cat /usr/local/lib/soju-version 2>/dev/null)" != "$WANT" ]; then
     cd "$TMP/soju"
     git apply "$HERE"/../soju/patches/*.patch
     export PATH="$TMP/go/bin:$PATH" GOPATH="$TMP/gopath" GOCACHE="$TMP/gocache" GOTOOLCHAIN=local CGO_ENABLED=0
-    go test ./identd . >/dev/null
+    go test ./identd >/dev/null
     GOFLAGS=-tags=nosqlite make soju >/dev/null
   )
   install -m 755 "$TMP/soju/soju" "$TMP/soju/sojuctl" "$TMP/soju/sojudb" /usr/local/bin/

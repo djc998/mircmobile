@@ -58,6 +58,16 @@ jobs:
           node-version: 20
       - run: node --test test/*.test.js
         working-directory: server/bouncer
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: soju's own tests, with IRCage's patches
+        run: |
+          git clone -q --depth 1 --branch v0.11.1 https://codeberg.org/emersion/soju.git /tmp/soju
+          cd /tmp/soju
+          git apply "$GITHUB_WORKSPACE"/server/soju/patches/*.patch
+          go test . ./identd
       - name: Install the bouncer, use it, load it
         run: sudo tool/bouncer_install_test.sh
       - if: failure()
