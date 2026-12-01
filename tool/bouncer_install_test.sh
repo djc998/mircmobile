@@ -34,7 +34,9 @@ JS
 rm -rf /tmp/push-relay && cp -r "$ROOT/server/push-relay" /tmp/push-relay
 SECRET=$SECRET node /tmp/relay.mjs &
 RELAY_PID=$!
-trap 'kill $RELAY_PID 2>/dev/null' EXIT
+PORTS=$(sysctl -n net.ipv4.ip_local_port_range)
+# The machine's own work (sending this log, in CI) needs its ports back.
+trap 'kill $RELAY_PID 2>/dev/null; sysctl -q -w net.ipv4.ip_local_port_range="$PORTS"' EXIT
 
 install() {
   TEST_INSTALL=1 RELAY=http://127.0.0.1:9000 PUBLIC_IPV4=203.0.113.5 BOUNCER_IPV6_RANGE=$RANGE \
