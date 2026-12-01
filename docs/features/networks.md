@@ -26,6 +26,14 @@ menu:
 
 - **Connect to**, **Reconnect to** or **Disconnect from** it. Disconnecting
   an Always on network is only for this device; the bouncer stays on it.
+- **Register a nickname** (connected, not logged in, and the network has
+  NickServ): a password and email, then the code the network emails (the
+  whole command can be pasted). NickServ's replies show in the dialog, and
+  there's a way on when one isn't recognized. The password is remembered
+  in the keychain, and a listed network then offers Always on. Also **I
+  don't have one: register it** in the Add sheet, and Keep this room. A
+  password NickServ repeats (Anope) is hidden
+  (`lib/core/irc/nick_registration.dart`, `register_nick.dart`).
 - Direct: **Edit** (the server form), **Stay online with IRCage** (moves it
   to the bouncer, when the network allows it; it stays Direct if the
   bouncer can't be reached).

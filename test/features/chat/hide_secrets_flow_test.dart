@@ -63,7 +63,12 @@ void main() {
       Future<void> settle() =>
           Future<void>.delayed(const Duration(milliseconds: 50));
       await settle();
-      chat.identifyNick('secret');
+      c
+          .read(chatControllerProvider)
+          .networks['irc.x.org']!
+          .client
+          .sendRaw('PRIVMSG NickServ :IDENTIFY secret');
+      chat.submit('/query NickServ');
       await settle();
       // Typed by hand, in the NickServ chat and as a command.
       chat

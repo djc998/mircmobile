@@ -1297,29 +1297,6 @@ class ChatController extends Notifier<ChatState> {
     _touch();
   }
 
-  /// Registers the current nickname with NickServ and remembers the
-  /// password for automatic login (SASL) next time. The reply opens in a
-  /// NickServ chat.
-  Future<void> registerNick(
-    String password,
-    String email, {
-    String? networkId,
-  }) async {
-    final session = _network(networkId);
-    if (session == null || !session.services.canRegisterNick) return;
-    final msg = session.services.registerNick(password, email);
-    session.client.sendRaw('PRIVMSG ${msg.target} :${msg.text}');
-    await ref
-        .read(savedConnectionRepositoryProvider)
-        .rememberAccount(session.config.host, session.nick, password);
-    _openServiceChat(
-      session,
-      'NickServ',
-      'Asked NickServ to register ${session.nick}. Check $email for a '
-          'confirmation message if the network sends one.',
-    );
-  }
-
   /// The network's account login, through NickServ, where the network has
   /// no SASL (DALnet, older networks).
   void _identifyWithoutSasl(NetworkSession session) {
@@ -1335,15 +1312,6 @@ class ChatController extends Notifier<ChatState> {
       nick: session.nick,
     );
     session.client.sendRaw('PRIVMSG ${msg.target} :${msg.text}');
-  }
-
-  /// Logs in to the current nickname's account now (without reconnecting).
-  void identifyNick(String password, {String? networkId}) {
-    final session = _network(networkId);
-    if (session == null || !session.services.canRegisterNick) return;
-    final msg = session.services.identify(password);
-    session.client.sendRaw('PRIVMSG ${msg.target} :${msg.text}');
-    _openServiceChat(session, 'NickServ', 'Logging in to ${session.nick}…');
   }
 
   /// Asks ChanServ to register [channel] so it is kept permanently. The
