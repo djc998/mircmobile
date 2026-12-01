@@ -14,11 +14,18 @@ const members = Array.from({ length: MEMBERS }, (_, i) => `someperson${i}`);
 const clients = new Set();
 const fresh = () => ({ connects: 0, identWrong: 0, identMissing: 0, identOk: 0, sharedPorts: 0, missed: [], times: [] });
 let stats = fresh();
+let asked = 0;
 const ports = new Map(); // a local port -> the addresses that use it now
 
 function askIdent(s) {
   return new Promise((done) => {
-    const q = net.connect({ port: Number(identPort), host: s.remoteAddress.replace(/^::ffff:/, ''), localAddress: s.localAddress.replace(/^::ffff:/, '') });
+    const q = net.connect({
+      port: Number(identPort),
+      host: s.remoteAddress.replace(/^::ffff:/, ''),
+      localAddress: s.localAddress.replace(/^::ffff:/, ''),
+      // The test leaves the machine few ports of its own to give out.
+      localPort: 21000 + (asked++ % 20000),
+    });
     let answer = '';
     q.setTimeout(8000, () => q.destroy());
     q.on('connect', () => q.write(`${s.remotePort}, ${s.localPort}\r\n`));

@@ -73,7 +73,9 @@ assert irc.stdout.readline().strip() == "up"
 def ask(line="stats"):
     irc.stdin.write(line + "\n")
     irc.stdin.flush()
-    return json.loads(irc.stdout.readline())
+    r = json.loads(irc.stdout.readline())
+    r["missed"] = r["missed"][:3]
+    return r
 
 
 def wait_connected(n, seconds):
