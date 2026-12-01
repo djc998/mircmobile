@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/connection/application/network_hub.dart';
 import 'package:irc_client/features/rooms/domain/room_modes.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -489,9 +490,8 @@ class _RoomSettingsSheetState extends ConsumerState<RoomSettingsSheet> {
           OutlinedButton.icon(
             icon: const Icon(Icons.badge_outlined),
             label: Text('Register my nickname (${net.nick})'),
-            onPressed: () => unawaited(
-              showRegisterNickDialog(context, ref, networkId: net.id),
-            ),
+            onPressed: () =>
+                unawaited(NetworkHub(context, ref).registerNick(net.id)),
           ),
         const SizedBox(height: 8),
         FilledButton.icon(
@@ -544,134 +544,6 @@ class _RoomSettingsSheetState extends ConsumerState<RoomSettingsSheet> {
         .registerRoom(chan.name, password: password, networkId: net.id);
     // Closes the sheet, or Room info, to show the ChanServ chat.
     if (context.mounted) Navigator.pop(context);
-  }
-}
-
-/// Registers the current nickname with NickServ, or logs in to it.
-Future<void> showRegisterNickDialog(
-  BuildContext context,
-  WidgetRef ref, {
-  required String networkId,
-}) async {
-  final net = ref.read(chatControllerProvider).networks[networkId];
-  if (net == null) return;
-  final result = await showDialog<({String password, String? email})>(
-    context: context,
-    builder: (_) => _RegisterNickDialog(nick: net.nick),
-  );
-  if (result == null) return;
-  final controller = ref.read(chatControllerProvider.notifier);
-  final email = result.email;
-  if (email == null) {
-    controller.identifyNick(result.password, networkId: networkId);
-  } else {
-    await controller.registerNick(result.password, email, networkId: networkId);
-  }
-  // Close the settings sheet so the NickServ chat with its reply shows.
-  if (context.mounted) Navigator.pop(context);
-}
-
-class _RegisterNickDialog extends StatefulWidget {
-  const _RegisterNickDialog({required this.nick});
-
-  final String nick;
-
-  @override
-  State<_RegisterNickDialog> createState() => _RegisterNickDialogState();
-}
-
-class _RegisterNickDialogState extends State<_RegisterNickDialog> {
-  final _password = TextEditingController();
-  final _email = TextEditingController();
-  bool _existing = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _password.dispose();
-    _email.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final password = _password.text;
-    final email = _email.text.trim();
-    if (password.length < 6 || password.contains(' ')) {
-      setState(() => _error = 'Use at least 6 characters and no spaces.');
-      return;
-    }
-    if (!_existing && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      setState(() => _error = 'Type a valid email address.');
-      return;
-    }
-    Navigator.pop(context, (
-      password: password,
-      email: _existing ? null : email,
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        _existing ? 'Log in as ${widget.nick}' : 'Register ${widget.nick}',
-      ),
-      scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            _existing
-                ? 'Type the password of your registered nickname.'
-                : 'Registering reserves this nickname for you on this '
-                      'network. Most networks email you a code or link to '
-                      'confirm. The app remembers the password in the '
-                      'device keychain and logs you in automatically.',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _password,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: 'Password',
-              errorText: _error,
-            ),
-          ),
-          if (!_existing)
-            TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Email'),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => setState(() {
-                _existing = !_existing;
-                _error = null;
-              }),
-              child: Text(
-                _existing
-                    ? 'Register a new nickname instead'
-                    : 'I already registered this nickname',
-              ),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(_existing ? 'Log in' : 'Register'),
-        ),
-      ],
-    );
   }
 }
 

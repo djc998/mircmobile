@@ -65,3 +65,13 @@ String hideSecrets(String target, String text) {
   final at = words.indexWhere(_passwordWord.hasMatch, 1);
   return at == -1 ? text : keep(at + 1);
 }
+
+/// [text] from a service, with a password it repeats replaced by dots
+/// (Anope after registering: "Your password is secret - remember this").
+String hideToldSecrets(String text) => text.replaceAllMapped(
+  RegExp(
+    r'(password is [\x02\x0f\x1d\x1f]*)\S+?([\x02\x0f\x1d\x1f]* - remember)',
+    caseSensitive: false,
+  ),
+  (m) => '${m[1]}$hiddenSecret${m[2]}',
+);

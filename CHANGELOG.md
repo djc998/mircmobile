@@ -7,6 +7,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Register a nickname** on a network, from its menu in Your networks or
+  the Add sheet: password and email, then the emailed code, with NickServ's
+  replies shown. Then Always on in one tap. A password NickServ repeats back
+  is no longer shown or saved.
 - **Always on for new accounts.** Any confirmed IRCage account can keep one
   network Always on while there are places (25 to start, changed on the
   server); before, only testers could, and others got an error. The Add

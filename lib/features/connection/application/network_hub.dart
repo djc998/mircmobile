@@ -21,6 +21,7 @@ import 'package:irc_client/features/connection/data/custom_networks.dart';
 import 'package:irc_client/features/connection/data/saved_connection.dart';
 import 'package:irc_client/features/connection/presentation/add_network_sheet.dart';
 import 'package:irc_client/features/connection/presentation/custom_network_sheet.dart';
+import 'package:irc_client/features/connection/presentation/register_nick.dart';
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/ircage/application/ircage_bouncer.dart';
@@ -297,6 +298,7 @@ class NetworkHub {
         );
       }
       await addDirect(network);
+      if (choice.register) unawaited(_registerOnceConnected(network));
       return true;
     }
     if (account == null) {
@@ -395,6 +397,93 @@ class NetworkHub {
     await logIn(listed, nick, login);
   }
 
+  /// Registers the nickname on [networkId] (or logs in to it), remembers it,
+  /// and offers to keep the network Always on. Returns whether it was
+  /// registered.
+  Future<bool> registerNick(String networkId, {String? name}) async {
+    final done = await showRegisterNick(
+      context,
+      ref,
+      networkId: networkId,
+      name: name,
+    );
+    if (done == null || !context.mounted) return false;
+    final session = _app.read(chatControllerProvider).networks[networkId];
+    if (session == null) return true;
+    final onBouncer = session.config.bouncerNetwork != null;
+    if (!onBouncer) {
+      await _app
+          .read(savedConnectionRepositoryProvider)
+          .rememberAccount(session.config.host, done.account, done.password);
+      if (!context.mounted) return true;
+    }
+    final login = (account: done.account, password: done.password);
+    final host = session.config.host.toLowerCase();
+    final l = listed(session.name, onBouncer ? null : host);
+    if (!done.confirmed || l == null || l.login == OutsideLogin.none) {
+      return true;
+    }
+    if (onBouncer) {
+      final b = findOnBouncer(_app.read(chatControllerProvider), l);
+      if (b == null) return true;
+      final ok = await confirmAction(
+        context,
+        title: 'Log in on ${l.name} automatically?',
+        message: alwaysOnLoginNote(l) ?? '',
+        confirmLabel: 'Log in',
+      );
+      if (ok) unawaited(logIn(l, done.account, login));
+      return true;
+    }
+    final c = _app
+        .read(customNetworksProvider)
+        .where((c) => c.host.toLowerCase() == host)
+        .firstOrNull;
+    if (c == null ||
+        !l.alwaysOn ||
+        _app.read(ircageAccountRepositoryProvider).accountName == null) {
+      return true;
+    }
+    final access = await alwaysOnAccess(_app);
+    if (!context.mounted ||
+        alwaysOnUnavailable(
+              l,
+              access: access,
+              used: bouncerNetworksOf(_app.read(chatControllerProvider)).length,
+              alreadyOn: false,
+            ) !=
+            null) {
+      return true;
+    }
+    final ok = await confirmAction(
+      context,
+      title: 'Stay online on ${l.name}?',
+      message:
+          'IRCage keeps your rooms and messages there while the app is '
+          'closed. ${alwaysOnLoginNote(l) ?? ''}',
+      confirmLabel: 'Stay online',
+    );
+    if (ok && context.mounted) await makeAlwaysOn(c, l, login: login);
+    return true;
+  }
+
+  /// After adding [network] to register on it: once it's connected.
+  Future<void> _registerOnceConnected(OutsideNetwork network) async {
+    final id = network.direct.host.toLowerCase();
+    for (var i = 0; i < 150; i++) {
+      final session = _app.read(chatControllerProvider).networks[id];
+      if (session?.status == IrcConnectionStatus.connected) {
+        if (context.mounted) await registerNick(id, name: network.name);
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    say(
+      "${network.name} hasn't connected yet. Once it has, choose Register a "
+      'nickname in its menu.',
+    );
+  }
+
   Future<void> addDirect(OutsideNetwork network) async {
     final direct = network.direct;
     await _app
@@ -411,7 +500,11 @@ class NetworkHub {
   }
 
   /// Moves a Direct network to the bouncer.
-  Future<void> makeAlwaysOn(CustomNetwork c, OutsideNetwork listed) async {
+  Future<void> makeAlwaysOn(
+    CustomNetwork c,
+    OutsideNetwork listed, {
+    ({String account, String password})? login,
+  }) async {
     if (_app.read(ircageAccountRepositoryProvider).accountName == null) {
       say('Sign in to IRCage, then try again.');
       unawaited(context.push('/ircage?mode=signin'));
@@ -433,17 +526,17 @@ class NetworkHub {
     if (!isValidNick(nick)) {
       return say('Set your nickname first, in Settings → You.');
     }
-    ({String account, String password})? login;
-    if (listed.needsLogin) {
-      login = await showAlwaysOnLoginDialog(
+    var known = login;
+    if (listed.needsLogin && known == null) {
+      known = await showAlwaysOnLoginDialog(
         context,
         network: listed,
         nick: nick,
       );
-      if (login == null || !context.mounted) return;
+      if (known == null || !context.mounted) return;
     }
     // Only leaves Direct once the bouncer has it.
-    if (!await addAlwaysOn(listed, nick, login: login)) return;
+    if (!await addAlwaysOn(listed, nick, login: known)) return;
     await _forget(c, session);
   }
 
@@ -693,6 +786,15 @@ class NetworkHub {
             label: 'Disconnect from ${n.name}',
             onSelected: () => unawaited(controller.disconnect(session.id)),
           ),
+      if (session != null &&
+          session.isConnected &&
+          !session.loggedIn &&
+          n.kind != YourNetworkKind.ircage &&
+          session.services.canRegisterNick)
+        (
+          label: 'Register a nickname',
+          onSelected: () => unawaited(registerNick(session.id, name: n.name)),
+        ),
       if (n.custom case final c?)
         (label: 'Edit ${n.name}', onSelected: () => unawaited(addOrEdit(c))),
       if (n.bouncer case final b?) ...[

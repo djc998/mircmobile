@@ -1235,7 +1235,11 @@ class IrcClient {
         target: buffer,
         sender: from,
         // Servers echo what we send, passwords to NickServ included.
-        text: isOwn ? hideSecrets(buffer, text) : text,
+        text: isOwn
+            ? hideSecrets(buffer, text)
+            : isService(from)
+            ? hideToldSecrets(text)
+            : text,
         isOwn: isOwn,
         isAction: isAction,
         isNotice: isNotice,

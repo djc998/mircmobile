@@ -17,6 +17,9 @@ typedef AddNetworkChoice = ({
   String nick,
   bool alwaysOn,
   ({String account, String password})? login,
+
+  /// Register the nickname first (then Direct, whatever [alwaysOn] says).
+  bool register,
 });
 
 /// Why Always on can't be picked for a network, or null when it can (or
@@ -187,7 +190,15 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
       }
       login = (account: account, password: _password.text);
     }
-    Navigator.of(context).pop((nick: nick, alwaysOn: _alwaysOn, login: login));
+    Navigator.of(context)
+        .pop((nick: nick, alwaysOn: _alwaysOn, login: login, register: false));
+  }
+
+  void _registerFirst() {
+    final nick = _nick.text.trim();
+    if (!isValidNick(nick)) return _add(); // says what's wrong
+    Navigator.of(context)
+        .pop((nick: nick, alwaysOn: false, login: null, register: true));
   }
 
   @override
@@ -273,13 +284,11 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
                     : (v) => setState(() => _registered = v),
               ),
               if (_mustLogIn)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    "Don't have one? Choose Only while the app is open, "
-                    'register there, then choose Stay online with IRCage in '
-                    "${n.name}'s menu.",
-                    style: muted,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _registerFirst,
+                    child: const Text("I don't have one: register it"),
                   ),
                 ),
               if (_registered || _mustLogIn) ...[
