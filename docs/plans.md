@@ -1,17 +1,18 @@
 # Free and Plus: the bouncer as a subscription
 
-**Decided Nov 30, 2026; not built**, except that Always on opened to 25
+**Changed Dec 1, 2026; not built** (the [bouncer spec](features/ircage_dual_stack_bouncer_specification.md) has the server and the roadmap), except that Always on opened to 25
 accounts with 1 network each, kept on indefinitely for now
 ([Places](bouncer-trial.md#places)). It extends the plans
 in the [Always-On spec](features/IRCage%20Always-On%20Service%20Spec.md)
 (price, RevenueCat and the IRCage network's 7-day free window are decided
 there). The spec made outside networks Plus-only; that changed: free users
-get one.
+get two.
 
 | Decision | What it means |
 |---|---|
-| Free | 1 Always on network, 24 hours after leaving (always for the first 7 days) |
-| Plus | 5 Always on networks, always on |
+| Free | 2 Always on networks, 2 hours after leaving (always for the first 7 days) |
+| Plus | Unlimited Always on networks, fair use (10, or 25 on request), always on |
+| Price | $2.99 / month or $24.99 / year; $19.99 / year for the first 250 subscribers |
 | Ads | Shown to free users from launch; **Plus removes them all** |
 
 The numbers live on the server and are revisited after measuring.
@@ -24,17 +25,17 @@ are **unconfirmed**.
 
 | | IRCCloud Free | IRCCloud paid | IRCage now | Our Free | Our Plus |
 |---|---|---|---|---|---|
-| Outside networks kept online | 2 | Unlimited | 1, 25 places (testers 3) | 1 | 5 |
-| Stays online after you leave | 2 hours (permanent for the first 7 days) | Always | Always | 24 hours (always for the first 7 days) | Always |
+| Outside networks kept online | 2 | Unlimited | 1, 25 places (testers 3) | 2 | 10, 25 on request |
+| Stays online after you leave | 2 hours (permanent for the first 7 days) | Always | Always | 2 hours (always for the first 7 days) | Always |
 | IRCage's own network | n/a | n/a | Always | 7 days (decided) | Always |
-| History | Unlimited | Unlimited | 90 days (outside), 1 year (IRCage) | 7 days visible, DMs 30 | 90 days outside, 1 year IRCage |
+| History | Unlimited | Unlimited | 90 days (outside), 1 year (IRCage) | 14 days outside; 7 days visible on IRCage, DMs 30 | 1 year |
 | Networks while the app is open | Counted above | Counted above | Unlimited | Unlimited | Unlimited |
 | Server passwords | No | Yes | Yes (Direct) | Yes (Direct) | Yes |
 | File sharing | 100 MB | Unlimited | 25 MB a file, temporary | Same as now | Same as now |
 | Other IRC apps through the bouncer | No | Yes | Works, untested | No | Yes, after testing |
 | Log export | Listed | Yes | No | No | Later |
 | Ads | Not checked | Not checked | None | Yes (phones and tablets; house ads on the Mac) | None |
-| Price | $0 | Unconfirmed | n/a | $0 | $1.99 / month, $19.99 / year |
+| Price | $0 | Unconfirmed | n/a | $0 | $2.99 / month, $24.99 / year ($19.99 for the first 250) |
 
 **Where IRCage is ahead:** unlimited Direct networks free, end-to-end
 encrypted photos and files, calls, a certificate login that keeps no
@@ -48,12 +49,14 @@ teams, uploads, years of reliability, and IRCv3 coverage
 1. **Free users must not get the server banned.** Every Always on user is a
    connection from our address range. With IPv6, each user has an address
    of their own. Networks without IPv6 (Undernet, QuakeNet and others) all
-   see one shared IPv4 address. So: **free Always on only on networks with
+   see one shared IPv4 address. Many networks also count our whole IPv6
+   block as one person, so there is a limit per network until it agrees to
+   more (bouncer spec). So: **free Always on only on networks with
    IPv6 and TLS** (45 of the 63 the bouncer can use), only for confirmed IRCage accounts, and only after
    Libera.Chat, OFTC and DALnet have answered about bouncers.
 2. **We don't know what a user costs.** The VM has about 1 GB of memory.
    Measure memory per Always on network and drops for a week before
-   letting anyone in beyond the testers. 1 and 5 are starting values and
+   letting anyone in beyond the testers. 2 and 10 are starting values and
    live on the server, so they change without an app update.
 
 ## How it's enforced
@@ -75,8 +78,8 @@ A **tier service** in the push relay does the rest:
   the window goes offline. The last connection time should come from
   soju's database (what `disable-inactive-user` uses; **check the column on
   the VM first**). When unsure, leave the user online.
-- A warning push 4 hours before ("DALnet goes offline in 4 hours"), at most
-  weekly.
+- A warning push before the first time ("DALnet goes offline in 1 hour"),
+  at most weekly.
 - Plan changes set `-max-networks`. Lowering it isn't known to disable
   networks already on, so a downgrade also turns the extra ones off
   (`network update NAME -enabled false`), never deletes them: upgrading
@@ -90,9 +93,9 @@ Change on the server, not in the app: `free_networks`, `free_hours`,
 
 ## In the app
 
-- Add sheet: "1 of 1 used", and when full, **Get Plus** beside **Only while
-  the app is open**. Today's text says 3; it must come from `/v1/me`.
-- Your networks: "Goes offline in 5 hours" on a free network.
+- Add sheet: "2 of 2 used", and when full, **Get Plus** beside **Only while
+  the app is open**. Today's text says 1; it must come from `/v1/me`.
+- Your networks: "Goes offline in 1 hour" on a free network.
 - Paywall (RevenueCat), Restore, Manage subscription; only when signed in
   to IRCage. Plus belongs to the account, so it works on every device.
 - Nothing that works today without paying stops working: Direct networks,
@@ -108,20 +111,19 @@ Change on the server, not in the app: `free_networks`, `free_hours`,
 | 4 | Push notifications for Always on networks (soju Web Push through the same relay) | Nothing; people paying expect it |
 | 5 | RevenueCat: products, paywall, webhooks, restore | Your App Store Connect and Play agreements, bank and tax details, RevenueCat account |
 | 6 | Free tier for new accounts, a few at a time | Steps 2 to 5 |
-| 7 | Ads for free users, off for Plus (below) | Step 5, so Plus can remove them on day one; your AdMob account |
+| 7 | Ads for free users, off for Plus (below) | Step 5, so Plus can remove them on day one; a provider's written permission; your account there |
 | 8 | Web checkout, history limits | Later |
 
 ## Ads
 
-As in the [spec](features/IRCage%20Always-On%20Service%20Spec.md#ads):
-banner under the channel list, a "Sponsored" row in the room finder, one
-native ad at the "new messages" divider, none in private messages or by the
-typing box. AdMob on iPhone, iPad and Android; on the Mac, "Get Plus" cards
-in the same places.
+**Not AdMob** (decided Dec 1, 2026), and last. Provider and permission are in
+the [bouncer spec](features/ircage_dual_stack_bouncer_specification.md#ads-last).
+Placements: the room finder and the network lists only; none in rooms,
+private messages or by the typing box. On the Mac, "Get Plus" cards.
 
 - **Plus removes every ad**, on every device signed in to the account. The
   app checks the plan (`/v1/me` and RevenueCat) before it loads the ad
-  library, so Plus users load no ads and send nothing to AdMob. After a
+  library, so Plus users load no ads and send nothing to an ad company. After a
   purchase the ads go at once; offline, the last known plan counts.
 - **Who sees them:** everyone without Plus, signed in to IRCage or not.
 - Off in adult rooms, and wherever Hide adult rooms would hide one.
@@ -135,12 +137,10 @@ in the same places.
   descriptions, ircage.com and the app's own text.
 - Consent (Google UMP) and Apple's tracking prompt (ATT). The app works the
   same when people refuse.
-- **Check AdMob's rules on user-generated chat first.** We can't see or
-  remove messages on other networks, so decide where ads may run (for
-  example only Discover and the channel list) before building placements
-  inside chats.
+- **Written permission from the ad provider first**: we can't see or
+  remove messages on other networks.
 
 ## Questions still open
 
-1. AdMob and user-generated content on networks we don't run (above).
+1. Which ad provider accepts chat on networks we don't run (above).
 2. Memory per network, before opening the free tier.

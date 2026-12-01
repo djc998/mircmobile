@@ -2,6 +2,11 @@
 
 Nov 28, 2026 · @Dennis Cafiero
 
+> **Changed Dec 1, 2026:** prices, free limits, outside networks and the ad
+> provider are now in [plans](../plans.md) and the
+> [bouncer spec](ircage_dual_stack_bouncer_specification.md); where this
+> document differs (such as $1.99, AdMob, 24 hours), those win.
+
 ## Overview and goals
 
 IRCage will run its own IRC network at irc.ircage.com where users stay online even when the app is closed: for a limited window on the free plan (7 days at launch, adjustable at any time), and all the time with IRCage Plus. The bouncer is built into the server (Ergo), so users never configure anything: they pick a nickname and password, and the app handles the rest on iOS, Android and macOS.
