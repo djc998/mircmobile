@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:irc_client/core/irc/formatting.dart';
+import 'package:irc_client/core/irc/hide_secrets.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/links/chat_link.dart';
@@ -40,6 +41,10 @@ import 'package:irc_client/features/pictures/presentation/picture_widgets.dart';
 import 'package:irc_client/features/rooms/presentation/room_info.dart';
 import 'package:irc_client/features/safety/presentation/report_dialog.dart';
 import 'package:irc_client/features/settings/application/appearance_controller.dart';
+import 'package:irc_client/features/translate/message_translator.dart';
+import 'package:irc_client/features/translate/outgoing.dart';
+import 'package:irc_client/features/translate/outgoing_panel.dart';
+import 'package:irc_client/features/translate/translation_block.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where the chat sits, which decides its top-left button.
@@ -323,11 +328,62 @@ class ChatScreen extends ConsumerWidget {
                     ),
                   ),
                   TypingLine(nicks: buffer?.typingNicks ?? const []),
+                  if (buffer != null && !buffer.isStatus)
+                    OutgoingPanel(
+                      buffer: buffer.key,
+                      onSend: (d) => sendTranslated(ref, buffer.key, d),
+                      onSendAsTyped: (d) => sendAsTyped(ref, buffer.key, d),
+                    ),
                   Composer(
                     // A new composer per conversation keeps drafts apart.
                     key: ValueKey(buffer?.key),
                     onSubmit: controller.submit,
-                    onChanged: controller.noteTyping,
+                    beforeSend: buffer == null || buffer.isStatus
+                        ? null
+                        : (text) => translateBeforeSend(
+                            ref,
+                            buffer: buffer.key,
+                            conversation: buffer.name,
+                            text: text,
+                            nicks: [
+                              ...?channel?.members.values.map((m) => m.nick),
+                            ],
+                          ),
+                    clearCount: ref.watch(
+                      sentCountProvider.select((m) => m[buffer?.key] ?? 0),
+                    ),
+                    extraActions: [
+                      if (buffer != null &&
+                          !buffer.isStatus &&
+                          !isService(buffer.name) &&
+                          translateOffered(
+                            ref.watch(translateEngineProvider).value,
+                            buffer.name,
+                          ))
+                        MenuAction(
+                          icon: Icons.translate,
+                          label: ref
+                              .watch(translateEngineProvider)
+                              .requireValue!
+                              .sendAction,
+                          onSelected: () => unawaited(
+                            showChatLanguagePicker(context, ref, buffer.key),
+                          ),
+                        ),
+                    ],
+                    onChanged: (text) {
+                      controller.noteTyping(text);
+                      // A changed message needs translating again.
+                      if (buffer != null &&
+                          ref
+                                  .read(outgoingDraftsProvider)[buffer.key]
+                                  ?.original !=
+                              text) {
+                        ref
+                            .read(outgoingDraftsProvider.notifier)
+                            .drop(buffer.key);
+                      }
+                    },
                     hint: buffer == null || buffer.isStatus
                         ? 'Message or /command'
                         : 'Message ${buffer.name}',
@@ -1860,7 +1916,7 @@ bool _isTouch(BuildContext context) => switch (Theme.of(context).platform) {
 
 /// Reply and copy for one message: swipe right or the reply button to
 /// reply, long-press (touch) for Reply and Copy.
-class _LineActions extends StatefulWidget {
+class _LineActions extends ConsumerStatefulWidget {
   const _LineActions({
     required this.line,
     required this.child,
@@ -1875,21 +1931,50 @@ class _LineActions extends StatefulWidget {
   final VoidCallback? onReport;
 
   @override
-  State<_LineActions> createState() => _LineActionsState();
+  ConsumerState<_LineActions> createState() => _LineActionsState();
 }
 
-class _LineActionsState extends State<_LineActions> {
+class _LineActionsState extends ConsumerState<_LineActions> {
   bool _hovered = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _actions(context),
+      TranslationBlock(line: widget.line),
+    ],
+  );
+
+  Widget _actions(BuildContext context) {
+    final engine = canTranslate(widget.line)
+        ? ref.watch(translateEngineProvider).value
+        : null;
+    final room = ref.watch(
+      chatControllerProvider.select((s) => s.activeBuffer?.name ?? ''),
+    );
+    Future<void> translate() async {
+      if (!await agreeToTranslate(context, ref) || !context.mounted) return;
+      await ref.read(lineTranslationsProvider.notifier).translate(widget.line);
+    }
+
+    final translateAction = engine == null || !translateOffered(engine, room)
+        ? null
+        : (label: engine.action, onSelected: () => unawaited(translate()));
     final onReply = widget.onReply;
     final onReport = widget.onReport;
     if (_isTouch(context)) {
       // Phones: swipe or long-press; screen readers get Reply and Report.
       final pressable = GestureDetector(
         onLongPress: () => unawaited(
-          _showLineActions(context, widget.line, onReply, onReport),
+          _showLineActions(
+            context,
+            widget.line,
+            onReply,
+            onReport,
+            translate: translateAction,
+          ),
         ),
         child: onReport == null
             ? widget.child
@@ -1925,6 +2010,7 @@ class _LineActionsState extends State<_LineActions> {
           onReply,
           onReport,
           position: d.globalPosition,
+          translate: translateAction,
         ),
       ),
       // Right-clicking the (selectable) text gets Reply and Report added
@@ -1937,6 +2023,14 @@ class _LineActionsState extends State<_LineActions> {
               onPressed: () {
                 ContextMenuController.removeAny();
                 onReply();
+              },
+            ),
+          if (translateAction case final t?)
+            ContextMenuButtonItem(
+              label: t.label,
+              onPressed: () {
+                ContextMenuController.removeAny();
+                t.onSelected();
               },
             ),
           if (onReport != null)
@@ -2048,6 +2142,7 @@ Future<void> _showLineActions(
   VoidCallback? onReply,
   VoidCallback? onReport, {
   Offset? position,
+  ({String label, VoidCallback onSelected})? translate,
 }) => showActionMenu(
   context,
   position: position,
@@ -2057,6 +2152,12 @@ Future<void> _showLineActions(
         icon: Icons.reply,
         label: 'Reply to ${line.sender}',
         onSelected: onReply,
+      ),
+    if (translate != null)
+      MenuAction(
+        icon: Icons.translate,
+        label: translate.label,
+        onSelected: translate.onSelected,
       ),
     MenuAction(
       icon: Icons.copy,

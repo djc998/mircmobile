@@ -35,6 +35,18 @@ const List<ComposerCommand> composerCommands = [
   ComposerCommand('/whois ', 'Look someone up (/whois)', Icons.info_outline),
 ];
 
+/// What pressing Send does with the text.
+enum BeforeSend {
+  /// Send it and empty the field.
+  send,
+
+  /// Leave it in the field (it's being translated).
+  keep,
+
+  /// It was sent another way: just empty the field.
+  clear,
+}
+
 /// A change to the field's text and selection.
 typedef _Edit = TextEditingValue Function(TextEditingValue value);
 
@@ -53,6 +65,9 @@ class Composer extends StatefulWidget {
     this.nicks = const [],
     this.rooms = const [],
     this.commands = composerCommands,
+    this.beforeSend,
+    this.extraActions = const [],
+    this.clearCount = 0,
     super.key,
   });
 
@@ -90,6 +105,16 @@ class Composer extends StatefulWidget {
   /// What the + menu offers besides a picture.
   final List<ComposerCommand> commands;
 
+  /// Asked when Send is pressed; [onSubmit] only follows on
+  /// [BeforeSend.send], which is also what happens without it.
+  final BeforeSend Function(String text)? beforeSend;
+
+  /// More for the + menu.
+  final List<MenuAction> extraActions;
+
+  /// Empties the field when it changes (the text was sent another way).
+  final int clearCount;
+
   @override
   State<Composer> createState() => _ComposerState();
 }
@@ -123,6 +148,12 @@ class _ComposerState extends State<Composer> {
   @override
   void didUpdateWidget(Composer old) {
     super.didUpdateWidget(old);
+    if (widget.clearCount != old.clearCount) {
+      // Not during the build: the listeners rebuild.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.clear();
+      });
+    }
     if (widget.replyTo != null && widget.replyTo != old.replyTo) {
       _focus.requestFocus();
     }
@@ -343,7 +374,15 @@ class _ComposerState extends State<Composer> {
   void _send() {
     final text = _controller.text;
     if (text.trim().isEmpty) return;
-    widget.onSubmit(text);
+    switch (widget.beforeSend?.call(text) ?? BeforeSend.send) {
+      case BeforeSend.keep:
+        _focus.requestFocus();
+        return;
+      case BeforeSend.send:
+        widget.onSubmit(text);
+      case BeforeSend.clear:
+        break;
+    }
     _controller.clear();
     _focus.requestFocus();
   }
@@ -372,6 +411,7 @@ class _ComposerState extends State<Composer> {
           enabled: !widget.uploading,
           onSelected: file,
         ),
+      ...widget.extraActions,
       for (final c in widget.commands)
         MenuAction(
           icon: c.icon,

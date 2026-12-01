@@ -21,9 +21,12 @@ import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/notifications/application/notification_settings.dart';
 import 'package:irc_client/features/notifications/data/message_notifier.dart';
 import 'package:irc_client/features/safety/application/safety_controller.dart';
+import 'package:irc_client/features/translate/message_translator.dart';
+import 'package:irc_client/features/translate/outgoing_panel.dart';
 import 'package:irc_client/features/updates/update_banner.dart';
 import 'package:irc_client/features/updates/update_checker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Route `/settings`.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -128,6 +131,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 const _YouGroup(),
+                const _TranslationGroup(),
                 _Group(
                   title: 'Look',
                   children: [
@@ -428,6 +432,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The language messages are translated into; only where the device can
+/// translate (docs/features/translate.md).
+class _TranslationGroup extends ConsumerWidget {
+  const _TranslationGroup();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final engine = ref.watch(translateEngineProvider).value;
+    if (engine == null) return const SizedBox.shrink();
+    final mine = ref.watch(translateTargetProvider);
+    return _Group(
+      title: 'Translation',
+      children: [
+        ListTile(
+          leading: const Icon(Icons.translate),
+          title: const Text('My language'),
+          subtitle: Text(languageName(mine)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final languages = await ref.read(translateLanguagesProvider.future);
+            if (!context.mounted) return;
+            final picked = await showLanguageSheet(
+              context,
+              title: 'My language',
+              languages: languages,
+              selected: mine,
+            );
+            if (picked != null) {
+              await ref.read(translateTargetProvider.notifier).choose(picked);
+            }
+          },
+        ),
+        ListTile(
+          title: Text(
+            engine == TranslateEngine.google
+                ? 'Translation is powered by Google Translate'
+                : 'Translated by Apple',
+          ),
+          subtitle: Text(
+            'Long-press a message to translate it. To write in another '
+            'language, use ${engine.sendAction} in the + menu of a chat.',
+          ),
+        ),
+        if (engine == TranslateEngine.google)
+          ListTile(
+            subtitle: Text(
+              googleTranslateDisclaimer,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            trailing: const Icon(Icons.open_in_new, size: 18),
+            onTap: () =>
+                unawaited(launchUrl(Uri.parse('https://translate.google.com'))),
+          ),
+      ],
     );
   }
 }
