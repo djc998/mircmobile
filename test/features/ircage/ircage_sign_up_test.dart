@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:irc_client/app/app.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
+import 'package:irc_client/features/connection/data/custom_networks.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/ircage/data/ircage_account_help.dart';
 import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/networks_screen.dart';
 import 'fake_ircage_server.dart';
 
 void main() {
@@ -256,6 +258,58 @@ void main() {
     expect(c.read(chatControllerProvider).networks, isEmpty);
     expect(c.read(ircageAccountRepositoryProvider).accountName, isNull);
     expect(await secrets.read('sasl:irc.ircage.com:ann'), isNull);
+  });
+
+  testWidgets('signed out with another network set up: sign in again', (
+    tester,
+  ) async {
+    server.accounts['ann'] = (password: 'secret-123', verified: true);
+    final c = await launch(tester);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await type(tester, 'Name', 'ann');
+    await type(tester, 'Password', 'secret-123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await settle(tester);
+    await c
+        .read(customNetworksProvider.notifier)
+        .save(const CustomNetwork(host: 'irc.example.org', name: 'Example'));
+
+    Future<void> signOut() async {
+      unawaited(c.read(routerProvider).push('/settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out').last);
+      await settle(tester);
+      expect(c.read(ircageAccountRepositoryProvider).accountName, isNull);
+    }
+
+    Future<void> signIn() async {
+      await tester.pumpAndSettle();
+      await type(tester, 'Name', 'ann');
+      await type(tester, 'Password', 'secret-123');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settle(tester);
+      expectConnectedAs(c, 'ann');
+    }
+
+    // From Settings, which stays open, and in You.
+    await signOut();
+    expect(find.text('Create account'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
+    await signIn();
+
+    await signOut();
+    c.read(routerProvider).pop();
+    await tester.pumpAndSettle();
+    await showYou(tester);
+    expect(find.text('Not signed in'), findsOneWidget);
+    expect(find.text('Example'), findsOneWidget);
+    await tester.tap(find.text('Not signed in'));
+    await signIn();
+    await showYou(tester);
+    expect(find.text('Not signed in'), findsNothing);
   });
 
   test('the code is found in what was pasted from the reset email', () {

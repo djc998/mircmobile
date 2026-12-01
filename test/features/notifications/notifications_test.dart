@@ -312,6 +312,8 @@ void main() {
     unawaited(container.read(routerProvider).push('/settings'));
     await tester.pumpAndSettle();
     expect(find.text('From'), findsNothing);
+    await tester.ensureVisible(find.text('Quiet hours'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Quiet hours'));
     await tester.pumpAndSettle();
     expect(container.read(notificationSettingsProvider).quiet, isTrue);

@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/core/ui/unread_badge.dart';
@@ -36,10 +37,11 @@ class YourNetworksSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final chat = ref.watch(chatControllerProvider);
     final prefs = ref.watch(roomPrefsProvider);
+    final signedIn = ref.watch(ircageAccountNameProvider) != null;
     final rows = yourNetworks(
       chat: chat,
       custom: ref.watch(customNetworksProvider),
-      signedIn: ref.watch(ircageAccountRepositoryProvider).accountName != null,
+      signedIn: signedIn,
     );
     // The menus offer what the list says each network can do.
     ref.watch(outsideNetworksProvider);
@@ -64,6 +66,21 @@ class YourNetworksSection extends ConsumerWidget {
             ),
           ),
         ),
+        // Always a way in: signing out takes the IRCage row away.
+        if (!signedIn && !rows.any((n) => n.kind == YourNetworkKind.ircage))
+          ListTile(
+            leading: const Icon(Icons.login),
+            title: const Text(
+              'IRCage',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text('Not signed in'),
+            trailing: TextButton(
+              onPressed: () => unawaited(context.push('/ircage?mode=signin')),
+              child: const Text('Sign in', semanticsLabel: 'Sign in to IRCage'),
+            ),
+            onTap: () => unawaited(context.push('/ircage?mode=signin')),
+          ),
         if (rows.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

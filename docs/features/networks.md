@@ -35,6 +35,9 @@ menu:
 - **Remove** (asks first; disconnects, or tells the bouncer). IRCage has
   none: sign out in Settings.
 
+Signed out, IRCage's row says **Not signed in** with **Sign in**, and Settings
+→ IRCage account has **Sign in** and **Create account**.
+
 Tapping a row connects it, or opens its server messages. Under an open one:
 **Server messages** and favorite rooms not joined yet. Then **Create a
 room**, **Add a network**, **Appearance** and **Settings**.
