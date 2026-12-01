@@ -87,9 +87,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   const _Hero(),
                   const SizedBox(height: 24),
                   _IrcageCard(
-                    account: ref
-                        .watch(ircageAccountRepositoryProvider)
-                        .accountName,
+                    account: ref.watch(ircageAccountNameProvider),
                     session: chat.networks[ircageNetwork.host.toLowerCase()],
                     onContinue: () => unawaited(hub.openIrcageNetwork()),
                     onCreate: () => context.push('/ircage'),

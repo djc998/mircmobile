@@ -104,9 +104,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(chatControllerProvider); // for ignored people
-    final ircageAccount = ref
-        .watch(ircageAccountRepositoryProvider)
-        .accountName;
+    final ircageAccount = ref.watch(ircageAccountNameProvider);
     final controller = ref.read(chatControllerProvider.notifier);
     final prefs = ref.watch(roomPrefsProvider);
     final call = ref.watch(callControllerProvider);
@@ -146,10 +144,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                 ),
-                if (ircageAccount != null)
-                  _Group(
-                    title: 'IRCage account',
-                    children: [
+                _Group(
+                  title: 'IRCage account',
+                  children: [
+                    if (ircageAccount == null) ...[
+                      ListTile(
+                        leading: const Icon(Icons.login),
+                        title: const Text('Sign in'),
+                        onTap: () => context.push('/ircage?mode=signin'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.person_add_outlined),
+                        title: const Text('Create account'),
+                        subtitle: const Text('Free, on our own network'),
+                        onTap: () => context.push('/ircage'),
+                      ),
+                    ] else ...[
                       ListTile(
                         leading: const Icon(Icons.account_circle_outlined),
                         title: Text(ircageAccount),
@@ -161,7 +171,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => unawaited(_signOutIrcage(ircageAccount)),
                       ),
                     ],
-                  ),
+                  ],
+                ),
                 if (notifier.supportsMessages)
                   _Group(
                     title: 'Notifications',

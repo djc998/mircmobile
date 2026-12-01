@@ -110,6 +110,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the last word of the sign-up command).
 
 ### Fixed
+- **Signing in again after signing out of IRCage.** With other networks set
+  up, there was no Sign in left anywhere. Settings → IRCage account and Your
+  networks (You) now always offer it.
 - Closing your last network no longer brings it back at the next launch.
 - **Stay online with IRCage** no longer loses a Direct network when the
   bouncer can't be reached, and leaving the page no longer stops adding an

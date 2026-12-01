@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/irc/cap_negotiator.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
@@ -23,7 +24,8 @@ class IrcageCredentials {
 }
 
 /// Keeps the IRCage account apart from the login used on other networks.
-class IrcageAccountRepository {
+/// Tells its listeners after signing in or out.
+class IrcageAccountRepository extends ChangeNotifier {
   IrcageAccountRepository(this._store, this._secrets);
 
   static const _accountKey = 'ircageAccount';
@@ -52,6 +54,7 @@ class IrcageAccountRepository {
   Future<void> save(IrcageCredentials c) async {
     await _secrets.write(_passwordKey(c.account), c.password);
     await _store.setString(_accountKey, c.account);
+    notifyListeners();
   }
 
   /// Signs out on this device: forgets the name and password.
@@ -59,6 +62,7 @@ class IrcageAccountRepository {
     final account = accountName;
     if (account != null) await _secrets.delete(_passwordKey(account));
     await _store.remove(_accountKey);
+    notifyListeners();
   }
 }
 
@@ -68,6 +72,16 @@ final ircageAccountRepositoryProvider = Provider<IrcageAccountRepository>(
     ref.watch(secretStoreProvider),
   ),
 );
+
+/// The saved account name, or null when not signed in on this device.
+/// Follows signing in and out.
+final Provider<String?> ircageAccountNameProvider = Provider<String?>((ref) {
+  final repository = ref.watch(ircageAccountRepositoryProvider);
+  void changed() => ref.invalidateSelf();
+  repository.addListener(changed);
+  ref.onDispose(() => repository.removeListener(changed));
+  return repository.accountName;
+});
 
 /// The connection for an IRCage account: the nickname is the account name
 /// (the server requires it), with SASL and the starter rooms plus
