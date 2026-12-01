@@ -8,8 +8,6 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/irc/formatting.dart';
-import 'package:irc_client/core/irc/irc_events.dart';
-import 'package:irc_client/core/safety/content_filter.dart';
 import 'package:irc_client/core/storage/app_storage.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 
@@ -260,15 +258,6 @@ final lineTranslationsProvider =
     NotifierProvider<LineTranslations, Map<ChatLine, LineTranslation>>(
       LineTranslations.new,
     );
-
-/// Whether translating is offered in [conversation]. Google's name may not
-/// appear on adult content, so on Android not in adult rooms.
-bool translateOffered(TranslateEngine? engine, String conversation) =>
-    engine != null &&
-    !(engine == TranslateEngine.google &&
-        isAdultRoom(
-          ChannelListEntry(name: conversation, userCount: 0, topic: ''),
-        ));
 
 /// Whether [line] is something another person wrote.
 bool canTranslate(ChatLine line) =>

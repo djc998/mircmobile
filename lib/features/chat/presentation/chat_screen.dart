@@ -356,10 +356,7 @@ class ChatScreen extends ConsumerWidget {
                       if (buffer != null &&
                           !buffer.isStatus &&
                           !isService(buffer.name) &&
-                          translateOffered(
-                            ref.watch(translateEngineProvider).value,
-                            buffer.name,
-                          ))
+                          ref.watch(translateEngineProvider).value != null)
                         MenuAction(
                           icon: Icons.translate,
                           label: ref
@@ -1951,15 +1948,12 @@ class _LineActionsState extends ConsumerState<_LineActions> {
     final engine = canTranslate(widget.line)
         ? ref.watch(translateEngineProvider).value
         : null;
-    final room = ref.watch(
-      chatControllerProvider.select((s) => s.activeBuffer?.name ?? ''),
-    );
     Future<void> translate() async {
       if (!await agreeToTranslate(context, ref) || !context.mounted) return;
       await ref.read(lineTranslationsProvider.notifier).translate(widget.line);
     }
 
-    final translateAction = engine == null || !translateOffered(engine, room)
+    final translateAction = engine == null
         ? null
         : (label: engine.action, onSelected: () => unawaited(translate()));
     final onReply = widget.onReply;

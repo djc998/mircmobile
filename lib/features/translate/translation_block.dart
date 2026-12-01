@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irc_client/core/safety/content_filter.dart';
 import 'package:irc_client/core/theme/tokens.dart';
 import 'package:irc_client/features/chat/application/chat_controller.dart';
 import 'package:irc_client/features/translate/google_badge.dart';
@@ -52,7 +53,9 @@ class TranslationBlock extends ConsumerWidget {
               style: meta,
             ),
             Translated(:final result) => Text(
-              result.text,
+              // The original's words may be ones the filter doesn't know;
+              // the translation's may not.
+              ContentFilter.clean(context, result.text),
               style: TypeScale.body.copyWith(color: tokens.textPrimary),
             ),
             TranslateFailed(:final problem) => Text(switch (problem) {

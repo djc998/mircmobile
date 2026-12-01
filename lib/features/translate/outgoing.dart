@@ -224,10 +224,7 @@ BeforeSend translateBeforeSend(
 }) {
   final language = ref.read(chatLanguagesProvider)[buffer];
   if (language == null ||
-      !translateOffered(
-        ref.read(translateEngineProvider).value,
-        conversation,
-      ) ||
+      ref.read(translateEngineProvider).value == null ||
       !isTranslatable(text, conversation: conversation)) {
     return BeforeSend.send;
   }
