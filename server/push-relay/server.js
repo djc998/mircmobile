@@ -13,6 +13,9 @@
 //   INTERNAL_PORT     loopback-only port for soju's login checks (8090)
 //   BOUNCER_TESTERS   the bouncer trial's testers file
 //                     (/etc/ircage-push/bouncer-testers; docs/bouncer-trial.md)
+//   BOUNCER_CAP       how many others may use it (/etc/ircage-push/bouncer-cap)
+//   BOUNCER_BLOCKED   who may not (/etc/ircage-push/bouncer-blocked)
+//   BOUNCER_MEMBERS   who has a place (/var/lib/ircage-push/bouncer-members.json)
 //   BOUNCER_NETWORKS  the outside networks offered (/opt/ircage-push/bouncer-networks.json)
 //   BOUNCER_PINS      fingerprints re-pinned since (/etc/ircage-push/bouncer-pins.json)
 //   NETWORK_USERS     user counts refreshed since (/etc/ircage-push/network-users.json)
@@ -21,7 +24,14 @@ import http from 'node:http';
 import https from 'node:https';
 import { makeFcmSender } from './src/fcm.js';
 import { createAccountHelp } from './src/account.js';
-import { createBouncerAuth, readTesters } from './src/bouncer.js';
+import {
+  createBouncerAccess,
+  createBouncerAuth,
+  createPlaces,
+  MembersFile,
+  readCap,
+  readTesters,
+} from './src/bouncer.js';
 import { createNetworkList, readNetworks } from './src/networks.js';
 import { askNickServ, checkLogin } from './src/nickserv.js';
 import { createRelay } from './src/relay.js';
@@ -42,7 +52,28 @@ if (env.FIREBASE_KEY && fs.existsSync(env.FIREBASE_KEY)) {
 
 // The IRC server's local plaintext port (no account needed from here).
 const irc = { host: env.IRC_HOST ?? '127.0.0.1', port: Number(env.IRC_PORT ?? 6667) };
+
+const textOr = (file, fallback) => {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return fallback;
+  }
+};
+const places = createPlaces({
+  testers: () => readTesters(textOr(env.BOUNCER_TESTERS ?? '/etc/ircage-push/bouncer-testers', '')),
+  blocked: () => readTesters(textOr(env.BOUNCER_BLOCKED ?? '/etc/ircage-push/bouncer-blocked', '')),
+  members: new MembersFile(env.BOUNCER_MEMBERS ?? '/var/lib/ircage-push/bouncer-members.json'),
+  cap: () => readCap(textOr(env.BOUNCER_CAP ?? '/etc/ircage-push/bouncer-cap', '0')),
+});
+const login = {
+  checkLogin: (account, password) => checkLogin(account, password, irc),
+  places,
+};
+const bouncerAuth = createBouncerAuth(login);
+
 const handle = createRelay({
+  bouncerAccess: createBouncerAccess(login),
   store,
   send,
   publicUrl: env.PUBLIC_URL ?? 'https://push.ircage.com',
@@ -58,18 +89,6 @@ const handle = createRelay({
     );
   }),
   vapidKeys: (env.VAPID_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
-});
-
-const testersFile = env.BOUNCER_TESTERS ?? '/etc/ircage-push/bouncer-testers';
-const bouncerAuth = createBouncerAuth({
-  checkLogin: (account, password) => checkLogin(account, password, irc),
-  testers: () => {
-    try {
-      return readTesters(fs.readFileSync(testersFile, 'utf8'));
-    } catch {
-      return new Set();
-    }
-  },
 });
 
 /** Node's request as a standard Request, for [handler]. */

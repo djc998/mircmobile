@@ -1,19 +1,20 @@
-# soju's config for the bouncer trial (docs/bouncer-trial.md). Written by
+# soju's config for Always on (docs/bouncer-trial.md). Written by
 # server/irc/install.sh to /etc/soju/config; @...@ values are filled in.
 listen ircs://:6698
 listen unix+admin:///run/soju/admin
 hostname @DOMAIN@
-title "IRCage bouncer (trial)"
+title "IRCage Always on"
 tls /etc/soju/tls/fullchain.pem /etc/soju/tls/privkey.pem
 db sqlite3 /var/lib/soju/main.db
 message-store db
-# Kept 90 days during the trial; users unused for 30 days are switched off
+# Kept 90 days; users unused for 30 days are switched off
 # and back on at their next login.
 message-expiry 90d
 disable-inactive-user 30d
 enable-user-on-auth true
 # Logins are IRCage accounts, checked by the push relay on the loopback
-# address; only names in /etc/ircage-push/bouncer-testers get in.
+# address, which lets in testers and as many others as bouncer-cap says.
 auth http http://127.0.0.1:8090/v1/soju-auth
-max-user-networks 3
+# Testers get 3 (ircage-bouncer-networks limits, every 5 minutes).
+max-user-networks 1
 @UPSTREAM_USER_IP@

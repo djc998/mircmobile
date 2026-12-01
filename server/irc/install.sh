@@ -282,7 +282,7 @@ systemctl restart ircage-push
 [ -f "$FIREBASE_KEY" ] ||
   echo "Note: no Firebase key yet; the push relay runs, but pushes wait for $FIREBASE_KEY (docs/push.md)."
 
-echo "== Bouncer trial (soju $SOJU_VERSION)"
+echo "== Always on: the bouncer (soju $SOJU_VERSION)"
 # Built from source (soju has no binary releases), with a pinned Go and
 # soju's tag checked against its commit. Rebuilt only when the version
 # changes.
@@ -361,16 +361,31 @@ open(sys.argv[2], "w").write(s)
 PY
 chown root:soju /etc/soju/config
 chmod 640 /etc/soju/config
+# How many people besides the testers may use it (docs/bouncer-trial.md);
+# kept when it's there already, 0 lets in nobody new. The blocked file is
+# optional, with names like the testers'.
+[ -f /etc/ircage-push/bouncer-cap ] || echo 25 >/etc/ircage-push/bouncer-cap
+chmod 644 /etc/ircage-push/bouncer-cap
+[ -f /etc/ircage-push/bouncer-blocked ] ||
+  printf '# IRCage names that may not use Always on, one per line.\n' >/etc/ircage-push/bouncer-blocked
+chown root:ircage-push /etc/ircage-push/bouncer-blocked
+chmod 640 /etc/ircage-push/bouncer-blocked
 # Testers: one IRCage name per line (docs/bouncer-trial.md). Read by the
 # push relay on every login, so editing it needs no restart.
 [ -f /etc/ircage-push/bouncer-testers ] ||
   printf '# IRCage names that may use the bouncer trial, one per line.\n' >/etc/ircage-push/bouncer-testers
 chown root:ircage-push /etc/ircage-push/bouncer-testers
 chmod 640 /etc/ircage-push/bouncer-testers
+apt-get install -y -q iptables
+install -m 755 "$HERE/../soju/ircage-soju-firewall" /usr/local/sbin/ircage-soju-firewall
 cp "$HERE/../soju/soju.service" /etc/systemd/system/soju.service
 systemctl daemon-reload
 systemctl enable soju >/dev/null
 systemctl restart soju
+# Testers keep their three networks (soju's own limit is for everyone else).
+sleep 2
+/usr/local/bin/ircage-bouncer-networks limits ||
+  echo "Note: couldn't set the bouncer's limits; it's tried again every 5 minutes."
 
 echo "== Backups and alerts"
 install -m 755 "$HERE/ircage-backup" /usr/local/bin/ircage-backup
@@ -385,6 +400,7 @@ cat >/etc/cron.d/ircage <<'CRONEOF'
 */15 * * * * root /usr/local/bin/ircage-alerts
 # The networks the app lists: still answering, pinned certificates unchanged
 # (daily), and their user counts (weekly, Sundays).
+*/5 * * * * root /usr/local/bin/ircage-bouncer-networks limits 2>&1 | logger -t ircage-bouncer
 20 6 * * * root /usr/local/bin/ircage-alerts bouncer-networks
 40 6 * * 0 root /usr/local/bin/ircage-bouncer-networks count >/dev/null 2>&1
 CRONEOF
@@ -396,7 +412,7 @@ if systemctl is-active --quiet ergo; then
   echo "Done. $DOMAIN is running Ergo $ERGO_VERSION on port 6697."
   $FIRST_INSTALL && echo "Operator login: /OPER admin <the password you chose>"
   echo "Push relay: https://$PUSH_DOMAIN ($(systemctl is-active ircage-push))"
-  echo "Bouncer trial: $SOJU_CERT:6698 ($(systemctl is-active soju)), ${BOUNCER_IPV6_RANGE:-no IPv6 range}"
+  echo "Always on: $SOJU_CERT:6698 ($(systemctl is-active soju)), ${BOUNCER_IPV6_RANGE:-no IPv6 range}"
   echo "Logs: journalctl -u ergo -f (and -u ircage-push)"
 else
   echo "Ergo didn't start; see: journalctl -u ergo -n 50" >&2

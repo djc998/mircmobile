@@ -4,8 +4,8 @@ IRCage's bouncer keeps you connected to outside networks (DALnet, EFnet,
 Undernet and most of the networks in the list) while the app is closed: you stay in your rooms, and what was
 said comes back when you open the app. It's the one-tap version of the
 [bouncer trial](../bouncer-trial.md) (M6 in the
-[Always-On spec](IRCage%20Always-On%20Service%20Spec.md)). During the trial
-only accounts on the testers list get in.
+[Always-On spec](IRCage%20Always-On%20Service%20Spec.md)). Any confirmed IRCage
+account can use it while there are places ([bouncer-trial.md](../bouncer-trial.md#places)).
 
 ## Using it
 
@@ -23,7 +23,12 @@ from its menu in Your networks (You), and back.
    certificate changed, the network refused the connection, can't reach
    it). **Remove** is in its menu.
 
-At most 3 networks. The bouncer reopens with IRCage on this device once
+One network each for now (testers 3), and only encrypted ones with IPv6
+(testers any): on the others everyone would share one address. The app asks
+the server (`POST /v1/bouncer/access`, with the IRCage login when there is
+one; asking takes no place) and says in the Add sheet when all places are
+taken, the limit is reached or the network isn't offered. If it can't ask,
+the server still decides. The bouncer reopens with IRCage on this device once
 it has been used; signing out of IRCage closes it too.
 
 ## Logging in to a registered nickname

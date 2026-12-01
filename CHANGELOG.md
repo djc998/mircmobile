@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Always on for new accounts.** Any confirmed IRCage account can keep one
+  network Always on while there are places (25 to start, changed on the
+  server); before, only testers could, and others got an error. The Add
+  sheet says when it's full, what your limit is and which networks it
+  covers (encrypted, with IPv6). The bouncer can no longer connect to the
+  server's own services (docs/bouncer-trial.md, docs/features/stay-online.md).
 - **Translate** (iPhone and iPad with iOS 18, Mac with macOS 15, Android).
   Long-press a message to see it in your language, or choose **+ →
   Translate what I send** to write in yours and send theirs: the

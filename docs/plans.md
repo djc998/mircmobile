@@ -1,6 +1,8 @@
 # Free and Plus: the bouncer as a subscription
 
-**Decided Nov 30, 2026; not built.** It extends the plans
+**Decided Nov 30, 2026; not built**, except that Always on opened to 25
+accounts with 1 network each, kept on indefinitely for now
+([Places](bouncer-trial.md#places)). It extends the plans
 in the [Always-On spec](features/IRCage%20Always-On%20Service%20Spec.md)
 (price, RevenueCat and the IRCage network's 7-day free window are decided
 there). The spec made outside networks Plus-only; that changed: free users
@@ -22,7 +24,7 @@ are **unconfirmed**.
 
 | | IRCCloud Free | IRCCloud paid | IRCage now | Our Free | Our Plus |
 |---|---|---|---|---|---|
-| Outside networks kept online | 2 | Unlimited | 3, testers only | 1 | 5 |
+| Outside networks kept online | 2 | Unlimited | 1, 25 places (testers 3) | 1 | 5 |
 | Stays online after you leave | 2 hours (permanent for the first 7 days) | Always | Always | 24 hours (always for the first 7 days) | Always |
 | IRCage's own network | n/a | n/a | Always | 7 days (decided) | Always |
 | History | Unlimited | Unlimited | 90 days (outside), 1 year (IRCage) | 7 days visible, DMs 30 | 90 days outside, 1 year IRCage |

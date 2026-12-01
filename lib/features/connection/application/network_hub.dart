@@ -24,6 +24,7 @@ import 'package:irc_client/features/connection/presentation/custom_network_sheet
 import 'package:irc_client/features/favorites/application/room_prefs_controller.dart';
 import 'package:irc_client/features/ircage/application/ircage_account.dart';
 import 'package:irc_client/features/ircage/application/ircage_bouncer.dart';
+import 'package:irc_client/features/ircage/data/always_on_access.dart';
 import 'package:irc_client/features/ircage/data/ircage_account_service.dart';
 import 'package:irc_client/features/ircage/data/outside_networks.dart';
 import 'package:material_ui/material_ui.dart';
@@ -175,6 +176,9 @@ class NetworkHub {
   final ProviderContainer _app;
   final ScaffoldMessengerState? _messenger;
 
+  /// Whether the service is being asked about Always on.
+  static bool _asking = false;
+
   /// Your nickname (Settings → You), changed by the Add sheet too.
   String get nickname =>
       _app.read(savedConnectionRepositoryProvider).load()?.nick.trim() ?? '';
@@ -261,6 +265,15 @@ class NetworkHub {
   /// Adds [network] from the list, Always on or Direct, as the person
   /// picks. Returns whether something was added.
   Future<bool> addFromList(OutsideNetwork network) async {
+    if (_asking) return false; // tapped again meanwhile
+    _asking = true;
+    final AlwaysOnAccess access;
+    try {
+      access = await alwaysOnAccess(_app);
+    } finally {
+      _asking = false;
+    }
+    if (!context.mounted) return false;
     final account = _app.read(ircageAccountRepositoryProvider).accountName;
     final typed = nickname;
     final choice = await showAddNetworkSheet(
@@ -269,6 +282,7 @@ class NetworkHub {
       nick: typed.isNotEmpty ? typed : account ?? '',
       signedIn: account != null,
       used: bouncerNetworksOf(_app.read(chatControllerProvider)).length,
+      access: access,
     );
     if (choice == null || !context.mounted) return false;
     final repo = _app.read(savedConnectionRepositoryProvider);
@@ -304,14 +318,22 @@ class NetworkHub {
     if (result == AddResult.sent && login != null) {
       unawaited(logIn(network, nick, login));
     }
+    // Refused, most likely: places ran out since it was offered.
+    final why = result == AddResult.notReachable
+        ? await alwaysOnAccess(_app)
+        : const AlwaysOnAccess();
     say(switch (result) {
+      AddResult.notReachable when why.state == AlwaysOnState.full =>
+        'Always on is full: all places are taken right now. '
+            'Try again another day.',
+      AddResult.notReachable when why.state == AlwaysOnState.blocked =>
+        "Always on isn't available for your IRCage account.",
       AddResult.sent =>
         'Adding ${network.name}. It shows in Your networks (You) once '
             'connected, and stays online when the app is closed.',
       AddResult.notSignedIn => 'Sign in to IRCage first.',
       AddResult.notReachable =>
-        "Couldn't reach IRCage's Always on service. It's in a trial for a "
-            'few testers; if you are one, try again in a minute.',
+        "Couldn't reach IRCage's Always on service. Try again in a minute.",
     });
     return result == AddResult.sent;
   }
@@ -379,8 +401,11 @@ class NetworkHub {
       unawaited(context.push('/ircage?mode=signin'));
       return;
     }
+    final access = await alwaysOnAccess(_app);
+    if (!context.mounted) return;
     final why = alwaysOnUnavailable(
       listed,
+      access: access,
       used: bouncerNetworksOf(_app.read(chatControllerProvider)).length,
       alreadyOn: false,
     );

@@ -15,14 +15,21 @@
 //                                        certificate: shows the new one, and
 //                                        on yes pins it and updates every
 //                                        user's network in soju
+//   ircage-bouncer-networks limits       holds soju's users to their limits
+//                                        (every 5 minutes from cron): one
+//                                        network, and only the encrypted ones
+//                                        with IPv6; testers 3, any
+//   ircage-bouncer-networks members      who has a place, and how many are left
 //
 // Settings: BOUNCER_NETWORKS (/opt/ircage-push/bouncer-networks.json),
 // BOUNCER_PINS (/etc/ircage-push/bouncer-pins.json), NETWORK_USERS
 // (/etc/ircage-push/network-users.json), BOUNCER_CHECK_STATE
-// (/etc/ircage-push/bouncer-check.json), SOJU_DB (/var/lib/soju/main.db).
+// (/etc/ircage-push/bouncer-check.json), SOJU_DB (/var/lib/soju/main.db),
+// SOJUCTL (sojuctl, with any options), and the files in server.js.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import readline from 'node:readline/promises';
+import { corrections, MembersFile, readCap, readTesters } from './src/bouncer.js';
 import { readNetworks } from './src/networks.js';
 import { countUsers, probe } from './src/networkcheck.js';
 
@@ -31,6 +38,11 @@ const pinsFile = process.env.BOUNCER_PINS ?? '/etc/ircage-push/bouncer-pins.json
 const countsFile = process.env.NETWORK_USERS ?? '/etc/ircage-push/network-users.json';
 const stateFile = process.env.BOUNCER_CHECK_STATE ?? '/etc/ircage-push/bouncer-check.json';
 const sojuDb = process.env.SOJU_DB ?? '/var/lib/soju/main.db';
+
+const testersFile = process.env.BOUNCER_TESTERS ?? '/etc/ircage-push/bouncer-testers';
+const capFile = process.env.BOUNCER_CAP ?? '/etc/ircage-push/bouncer-cap';
+const membersFile = process.env.BOUNCER_MEMBERS ?? '/var/lib/ircage-push/bouncer-members.json';
+const [sojuctl, ...sojuctlOptions] = (process.env.SOJUCTL ?? 'sojuctl').split(' ');
 
 const readOr = (file, fallback) => {
   try {
@@ -134,8 +146,41 @@ if (command === 'list') {
     execFileSync('sojuctl', ['user', 'run', user, 'network', 'update', name, '-certfp', r.fingerprint]);
   }
   console.log(`Pinned. Updated ${rows.length} user network${rows.length === 1 ? '' : 's'}.`);
+} else if (command === 'limits') {
+  const rows = JSON.parse(
+    execFileSync('sqlite3', [
+      '-json',
+      sojuDb,
+      `SELECT u.username AS user, u.max_networks AS maxNetworks, n.addr AS addr,
+              CASE WHEN n.name IS NULL OR n.name = '' THEN n.addr ELSE n.name END AS network,
+              n.enabled AS enabled
+       FROM User u LEFT JOIN Network n ON n.user = u.id`,
+    ]).toString() || '[]',
+  );
+  // Without the testers file everyone would be held to the new limits.
+  const testers = readTesters(fs.readFileSync(testersFile, 'utf8'));
+  const allowed = new Set(
+    load().filter((n) => n.alwaysOn && n.tls && n.ipv6).map((n) => n.addr.toLowerCase()),
+  );
+  let failed = false;
+  for (const args of corrections(rows, { testers, allowed })) {
+    console.log(args.join(' '));
+    try {
+      execFileSync(sojuctl, [...sojuctlOptions, ...args], { stdio: ['ignore', 'ignore', 'inherit'] });
+    } catch {
+      failed = true;
+    }
+  }
+  if (failed) process.exit(1);
+} else if (command === 'members') {
+  const members = [...new MembersFile(membersFile).load()].sort();
+  const cap = readCap(readOr(capFile, '0'));
+  if (members.length) console.log(members.join('\n'));
+  console.log(`${members.length} of ${cap} places taken (testers not counted).`);
 } else {
-  fail('Usage: ircage-bouncer-networks list | check [--now] | count | repin <id> [--yes]');
+  fail(
+    'Usage: ircage-bouncer-networks list | check [--now] | count | repin <id> [--yes] | limits | members',
+  );
 }
 
 function fail(message) {

@@ -25,8 +25,8 @@ app ──TLS 6698──▶ soju (bouncer.ircage.com) ──each user from their
   `/var/lib/soju/main.db`, backed up nightly with the rest.
 - **Logins are IRCage accounts.** soju asks the push relay (`auth http`),
   on the loopback address only, and the relay checks the name and password
-  with Ergo over SASL (`server/push-relay/src/bouncer.js`). Only names in
-  `/etc/ircage-push/bouncer-testers` get in. After five wrong passwords a
+  with Ergo over SASL (`server/push-relay/src/bouncer.js`). Testers get in,
+  and as many others as there are places ([below](#places)). After five wrong passwords a
   name is refused for ten minutes. soju creates the user on its first
   login.
 - **Each user gets their own IPv6 address** (soju's `upstream-user-ip`)
@@ -34,8 +34,13 @@ app ──TLS 6698──▶ soju (bouncer.ircage.com) ──each user from their
   applies to each user, not to the whole server. `ircage-ipv6-range`
   tells the kernel the whole range is local and lets soju send from any
   address in it (`net.ipv6.ip_nonlocal_bind`).
-- **At most 3 networks per user**, messages kept 90 days, users unused for
+- **1 network per person, 3 for testers**; everyone but testers only on
+  encrypted networks with IPv6 (45 in the list). Messages kept 90 days, users unused for
   30 days switched off (and back on at their next login).
+- **soju can't connect just anywhere.** Its users type addresses, so
+  `ircage-soju-firewall` (run before soju starts) refuses new connections
+  from soju to this machine (except the login checks), private and
+  Google Cloud addresses, and ports below 1024.
 - Alerts email when soju stops.
 
 - **The networks it offers** are in `server/soju/networks.json`: about 80,
@@ -102,6 +107,29 @@ Settings: `server/soju/config.in` (written to `/etc/soju/config`),
    ```
 
    Changes count at the next login; nothing needs restarting.
+
+## Places
+
+Since Dec 2026 any confirmed IRCage account can use Always on, up to a cap
+(25 at first). A place is taken at the first login and kept. On the VM,
+nothing needs restarting:
+
+```sh
+sudo ircage-bouncer-networks members                          # who, and how many are left
+echo 50 | sudo tee /etc/ircage-push/bouncer-cap               # more places
+echo 0 | sudo tee /etc/ircage-push/bouncer-cap                # nobody new; those in stay
+echo "name" | sudo tee -a /etc/ircage-push/bouncer-blocked    # not this account
+sudo sojuctl user update name -enabled false                  # and off their networks now
+```
+
+A place is freed by taking the name out of
+`/var/lib/ircage-push/bouncer-members.json`. `ircage-bouncer-networks limits`
+(cron, every 5 minutes) gives testers their three networks and switches off
+others' networks that aren't allowed, so IRC apps other than IRCage are held
+to it too. A network switched back on by hand is off again within 5 minutes.
+
+The app asks `POST /v1/bouncer/access` before offering Always on, and says
+when it's full.
 
 ## Using it (testers)
 
@@ -259,11 +287,15 @@ the list and test it by hand.
 
 ## Tested
 
-- `server/push-relay/test/bouncer.test.js`: testers only, lowercase
-  names, wrong passwords, the lockout, the server down, the testers file.
+- `server/push-relay/test/bouncer.test.js`: testers, places and the cap,
+  blocked names, limits, lowercase names, wrong passwords, the lockout, the server down, the testers file.
 - By hand on a Mac against Ergo 2.19.1 and soju 0.11.1 built from the same
   commit: a tester's IRCage password logs in to soju, a wrong one and a
   non-tester don't; three networks connect and a fourth is refused.
+- By hand on a Mac against Ergo and soju (Nov 30, 2026): a tester's third
+  network and the limit, a place taken, full, more places, closed, blocked,
+  and a network that isn't allowed switched off, twice.
+- `tool/soju_firewall_test.sh` (CI): what soju can and can't reach.
 - On the VM (Nov 29, 2026): the build, and sending from another address in
   the /96 (`curl --interface 2600:1900:4020:d20::42` printed it back).
 - DALnet and EFnet themselves: see Results.
