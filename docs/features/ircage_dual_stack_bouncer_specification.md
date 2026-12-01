@@ -1,6 +1,7 @@
 # IRCage bouncer: a scalable server for Always on
 
-Version 2, Dec 1, 2026. **Decided; not built.** Replaces the first draft.
+Version 2, Dec 1, 2026. **Decided.** The server software is built
+([bouncer-server.md](../bouncer-server.md)), the server isn't there yet. Replaces the first draft.
 Prove it on a free server, then put new users on a paid one once people
 subscribe. Profit figures are kept outside this public repository.
 
@@ -94,7 +95,7 @@ offered to users; this repository is public).
 |---|---|
 | Ident key includes the local address | soju ignores it. Two users with addresses of their own can share a port number and get each other's ID |
 | Ident and username are `uid<number>` | soju's is a hash; the app sends `mobile` for everyone |
-| Refuse IPv4 when the network has IPv6 | Above |
+| Ident waits a moment for a new connection | The load test found networks can ask before soju has it |
 | Paced reconnecting at start | soju connects everyone at once after a restart; networks throttle that |
 | History by plan | soju's `message-expiry` is one number for everyone |
 | Limits per network and per plan | Extends `ircage-bouncer-networks limits` |
@@ -103,7 +104,8 @@ offered to users; this repository is public).
 
 Already in soju, so not written again: ident server, an address per user,
 PostgreSQL, switching users off and back on at login, networks per user,
-TLS, SASL, client certificates, Web Push.
+TLS, SASL, client certificates, Web Push, and never falling back to IPv4
+when a network has IPv6.
 
 The first draft's Go code isn't used: it had no IRC, TLS or history, and its
 dialer wasn't called by anything.
@@ -136,7 +138,7 @@ dialer wasn't called by anything.
 ### Server to server
 
 soju's login check goes to `https://push.ircage.com` with a secret of its
-own, from pool addresses only, limited in rate. The secret is made on the
+own, limited in rate per name. The secret is made on the
 server and never put in the repository. While the relay can't be reached,
 connected users stay connected and new logins wait.
 

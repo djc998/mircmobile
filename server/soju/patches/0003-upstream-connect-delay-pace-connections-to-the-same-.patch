@@ -1,0 +1,252 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: IRCage <noreply@ircage.com>
+Date: Tue, 1 Dec 2026 11:14:36 -0500
+Subject: [PATCH] upstream-connect-delay: pace connections to the same host
+
+After a restart everyone reconnects at once, which networks throttle or
+ban.
+---
+ config/config.go | 33 ++++++++++++++++++----------
+ doc/soju.1.scd   |  6 +++++
+ pacer.go         | 57 ++++++++++++++++++++++++++++++++++++++++++++++++
+ pacer_test.go    | 52 +++++++++++++++++++++++++++++++++++++++++++
+ server.go        |  4 +++-
+ user.go          |  9 ++++++++
+ 6 files changed, 149 insertions(+), 12 deletions(-)
+ create mode 100644 pacer.go
+ create mode 100644 pacer_test.go
+
+diff --git a/config/config.go b/config/config.go
+index 9400035..5033254 100644
+--- a/config/config.go
++++ b/config/config.go
+@@ -91,6 +91,7 @@ type BasicServer struct {
+ 	AcceptProxyUnix           bool
+ 	MaxUserNetworks           int
+ 	UpstreamUserIPs           []*net.IPNet
++	UpstreamConnectDelay      time.Duration
+ 	DisableInactiveUsersDelay time.Duration
+ 	MessageExpiry             time.Duration
+ 	EnableUsersOnAuth         bool
+@@ -150,17 +151,18 @@ func Load(filename string) (*Server, error) {
+ 		Auth         []struct {
+ 			Params []string `scfg:",param"`
+ 		} `scfg:"auth"`
+-		FileUpload          []string `scfg:"file-upload"`
+-		HTTPOrigin          []string `scfg:"http-origin"`
+-		HTTPIngress         string   `scfg:"http-ingress"`
+-		AcceptProxyIP       []string `scfg:"accept-proxy-ip"`
+-		AcceptProxyUnix     string   `scfg:"accept-proxy-unix"`
+-		MaxUserNetworks     int      `scfg:"max-user-networks"`
+-		UpstreamUserIP      []string `scfg:"upstream-user-ip"`
+-		DisableInactiveUser string   `scfg:"disable-inactive-user"`
+-		MessageExpiry       string   `scfg:"message-expiry"`
+-		EnableUserOnAuth    string   `scfg:"enable-user-on-auth"`
+-		ClientCertAuth      string   `scfg:"client-cert-auth"`
++		FileUpload           []string `scfg:"file-upload"`
++		HTTPOrigin           []string `scfg:"http-origin"`
++		HTTPIngress          string   `scfg:"http-ingress"`
++		AcceptProxyIP        []string `scfg:"accept-proxy-ip"`
++		AcceptProxyUnix      string   `scfg:"accept-proxy-unix"`
++		MaxUserNetworks      int      `scfg:"max-user-networks"`
++		UpstreamUserIP       []string `scfg:"upstream-user-ip"`
++		UpstreamConnectDelay string   `scfg:"upstream-connect-delay"`
++		DisableInactiveUser  string   `scfg:"disable-inactive-user"`
++		MessageExpiry        string   `scfg:"message-expiry"`
++		EnableUserOnAuth     string   `scfg:"enable-user-on-auth"`
++		ClientCertAuth       string   `scfg:"client-cert-auth"`
+ 	}
+ 
+ 	raw.MaxUserNetworks = -1
+@@ -308,6 +310,15 @@ func Load(filename string) (*Server, error) {
+ 		}
+ 		srv.UpstreamUserIPs = append(srv.UpstreamUserIPs, n)
+ 	}
++	if raw.UpstreamConnectDelay != "" {
++		dur, err := time.ParseDuration(raw.UpstreamConnectDelay)
++		if err != nil {
++			return nil, fmt.Errorf("directive upstream-connect-delay: %v", err)
++		} else if dur < 0 {
++			return nil, fmt.Errorf("directive upstream-connect-delay: duration must be positive")
++		}
++		srv.UpstreamConnectDelay = dur
++	}
+ 	if raw.DisableInactiveUser != "" {
+ 		dur, err := parseDuration(raw.DisableInactiveUser)
+ 		if err != nil {
+diff --git a/doc/soju.1.scd b/doc/soju.1.scd
+index 2c8c0a0..580907b 100644
+--- a/doc/soju.1.scd
++++ b/doc/soju.1.scd
+@@ -237,6 +237,12 @@ The following directives are supported:
+ 	This can be useful to avoid having the whole bouncer banned from an upstream
+ 	network because of one malicious user.
+ 
++*upstream-connect-delay* <duration>
++	Wait this long between connections to the same upstream host, for all
++	users together (such as 2s). After a restart, users reconnect one after
++	another.
++	By default there is no wait.
++
+ *disable-inactive-user* <duration>
+ 	Disable inactive users after the specified duration.
+ 
+diff --git a/pacer.go b/pacer.go
+new file mode 100644
+index 0000000..5ea3132
+--- /dev/null
++++ b/pacer.go
+@@ -0,0 +1,57 @@
++package soju
++
++import (
++	"net/url"
++	"strings"
++	"sync"
++	"time"
++)
++
++// connectPacer spaces out connections to the same host. After a restart
++// everyone reconnects at once, which networks throttle or ban.
++type connectPacer struct {
++	lock sync.Mutex
++	next map[string]time.Time // by host
++}
++
++// reserve takes the next turn for the host, and returns how long to wait
++// for it.
++func (p *connectPacer) reserve(host string, interval time.Duration, now time.Time) time.Duration {
++	if interval <= 0 {
++		return 0
++	}
++
++	p.lock.Lock()
++	defer p.lock.Unlock()
++
++	if p.next == nil {
++		p.next = make(map[string]time.Time)
++	}
++	// Hosts are typed by users: don't let them pile up.
++	if len(p.next) > 1000 {
++		for h, t := range p.next {
++			if t.Before(now) {
++				delete(p.next, h)
++			}
++		}
++	}
++
++	turn := p.next[host]
++	if turn.Before(now) {
++		turn = now
++	}
++	p.next[host] = turn.Add(interval)
++	return turn.Sub(now)
++}
++
++// upstreamHost is the host name in a network's address, without the port.
++func upstreamHost(addr string) string {
++	if !strings.Contains(addr, "://") {
++		addr = "ircs://" + addr
++	}
++	u, err := url.Parse(addr)
++	if err != nil || u.Hostname() == "" {
++		return strings.ToLower(addr)
++	}
++	return strings.ToLower(u.Hostname())
++}
+diff --git a/pacer_test.go b/pacer_test.go
+new file mode 100644
+index 0000000..3a6cb72
+--- /dev/null
++++ b/pacer_test.go
+@@ -0,0 +1,52 @@
++package soju
++
++import (
++	"fmt"
++	"testing"
++	"time"
++)
++
++func TestConnectPacer(t *testing.T) {
++	var p connectPacer
++	now := time.Unix(1000, 0)
++	for i := 0; i < 5; i++ {
++		if got, want := p.reserve("a", 2*time.Second, now), time.Duration(i)*2*time.Second; got != want {
++			t.Errorf("turn %v: got %v, want %v", i, got, want)
++		}
++	}
++	if got := p.reserve("b", 2*time.Second, now); got != 0 {
++		t.Errorf("another host waits %v", got)
++	}
++	// Once the queue has passed, nobody waits.
++	if got := p.reserve("a", 2*time.Second, now.Add(time.Minute)); got != 0 {
++		t.Errorf("later: waits %v", got)
++	}
++	if got := p.reserve("a", 0, now); got != 0 {
++		t.Errorf("off: waits %v", got)
++	}
++}
++
++func TestConnectPacer_forgets(t *testing.T) {
++	var p connectPacer
++	now := time.Unix(1000, 0)
++	for i := 0; i < 5000; i++ {
++		p.reserve(fmt.Sprint(i), time.Second, now.Add(time.Duration(i)*time.Second))
++	}
++	if len(p.next) > 1002 {
++		t.Errorf("keeps %v hosts", len(p.next))
++	}
++}
++
++func TestUpstreamHost(t *testing.T) {
++	for addr, want := range map[string]string{
++		"irc.libera.chat":                "irc.libera.chat",
++		"IRC.Libera.Chat:6697":           "irc.libera.chat",
++		"ircs://irc.libera.chat:6697":    "irc.libera.chat",
++		"irc+insecure://irc.example.org": "irc.example.org",
++		"ircs://[2001:db8::1]:6697":      "2001:db8::1",
++	} {
++		if got := upstreamHost(addr); got != want {
++			t.Errorf("%q: got %q, want %q", addr, got, want)
++		}
++	}
++}
+diff --git a/server.go b/server.go
+index e2b814b..818a78d 100644
+--- a/server.go
++++ b/server.go
+@@ -171,7 +171,9 @@ type Server struct {
+ 	lock      sync.Mutex
+ 	listeners map[net.Listener]struct{}
+ 	users     map[string]*user
+-	shutdown  bool
++
++	upstreamPacer connectPacer
++	shutdown      bool
+ 
+ 	metrics struct {
+ 		downstreams int64Gauge
+diff --git a/user.go b/user.go
+index a801ba2..dcc3b3d 100644
+--- a/user.go
++++ b/user.go
+@@ -329,6 +329,15 @@ func (net *network) run() {
+ 			net.logger.Printf("waiting %v before trying to reconnect to %q", delay.Truncate(time.Second), net.Addr)
+ 			time.Sleep(delay)
+ 		}
++
++		turn := net.user.srv.upstreamPacer.reserve(upstreamHost(net.Addr), net.user.srv.Config().UpstreamConnectDelay, time.Now())
++		if turn > 0 {
++			select {
++			case <-time.After(turn):
++			case <-net.stopped:
++				return
++			}
++		}
+ 		lastTry = time.Now()
+ 
+ 		if err := net.runConn(ctx); err != nil {
+-- 
+2.43.0
+

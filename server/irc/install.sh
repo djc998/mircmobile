@@ -376,6 +376,11 @@ chmod 640 /etc/ircage-push/bouncer-blocked
   printf '# IRCage names that may use the bouncer trial, one per line.\n' >/etc/ircage-push/bouncer-testers
 chown root:ircage-push /etc/ircage-push/bouncer-testers
 chmod 640 /etc/ircage-push/bouncer-testers
+# What the bouncer's own server proves itself with (docs/bouncer-server.md).
+[ -s /etc/ircage-push/bouncer-secret ] ||
+  (umask 077 && head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >/etc/ircage-push/bouncer-secret)
+chown root:ircage-push /etc/ircage-push/bouncer-secret
+chmod 640 /etc/ircage-push/bouncer-secret
 apt-get install -y -q iptables
 install -m 755 "$HERE/../soju/ircage-soju-firewall" /usr/local/sbin/ircage-soju-firewall
 cp "$HERE/../soju/soju.service" /etc/systemd/system/soju.service

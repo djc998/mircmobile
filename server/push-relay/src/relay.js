@@ -18,6 +18,7 @@
 //   /v1/account/...       password reset and name lookup (account.js)
 //   GET  /v1/bouncer/networks  the bouncer's outside networks (networks.js)
 //   POST /v1/bouncer/access    whether someone may use the bouncer (bouncer.js)
+//   POST /v1/bouncer/login, /testers  for the bouncer's own server (servers.js)
 //   GET  /                health check
 import crypto from 'node:crypto';
 import { decrypt, newSubscriptionKeys, verifyVapid } from './webpush.js';
@@ -40,6 +41,7 @@ export function createRelay({
   accountHelp = null,
   networkList = null,
   bouncerAccess = null,
+  bouncerServers = null,
   now = () => Date.now(),
 }) {
   const origin = new URL(publicUrl).origin;
@@ -182,6 +184,8 @@ export function createRelay({
     if (networks) return networks;
     const access = bouncerAccess?.(request, url, address);
     if (access) return access;
+    const server = bouncerServers?.(request, url);
+    if (server) return server;
     const m = /^\/v1\/push\/([^/]+)$/.exec(url.pathname);
     if (request.method === 'POST' && m) return push(request, m[1]);
     return json({ error: 'Not found' }, 404);

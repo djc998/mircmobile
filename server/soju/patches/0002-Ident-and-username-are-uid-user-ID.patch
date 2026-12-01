@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: IRCage <noreply@ircage.com>
+Date: Tue, 1 Dec 2026 11:14:18 -0500
+Subject: [PATCH] Ident and username are uid<user ID>
+
+So that networks can ban one user, and users can't change it. Only with
+an ident listener.
+---
+ upstream.go |  5 +++++
+ user.go     | 15 ++++-----------
+ 2 files changed, 9 insertions(+), 11 deletions(-)
+
+diff --git a/upstream.go b/upstream.go
+index 202fa2d..f8bf445 100644
+--- a/upstream.go
++++ b/upstream.go
+@@ -2150,6 +2150,11 @@ func splitSpace(s string) []string {
+ func (uc *upstreamConn) register(ctx context.Context) {
+ 	uc.nick = database.GetNick(&uc.user.User, &uc.network.Network)
+ 	uc.username = database.GetUsername(&uc.user.User, &uc.network.Network)
++	if uc.srv.Identd != nil {
++		// The same as ident answers, so it holds where ident isn't asked, and
++		// users can't pick someone else's.
++		uc.username = userIdent(&uc.user.User)
++	}
+ 	uc.realname = database.GetRealname(&uc.user.User, &uc.network.Network)
+ 
+ 	uc.SendMessage(ctx, &irc.Message{
+diff --git a/user.go b/user.go
+index 58bbda7..a801ba2 100644
+--- a/user.go
++++ b/user.go
+@@ -2,9 +2,6 @@ package soju
+ 
+ import (
+ 	"context"
+-	"crypto/sha256"
+-	"encoding/binary"
+-	"encoding/hex"
+ 	"errors"
+ 	"fmt"
+ 	"math/big"
+@@ -209,15 +206,11 @@ func (net *network) equalCasemap(a, b string) bool {
+ 	return net.casemap(a) == net.casemap(b)
+ }
+ 
++// userIdent is the name IRC networks see and can ban: the same one for every
++// network, for good (user IDs aren't reused on PostgreSQL), and nothing else
++// about the user.
+ func userIdent(u *database.User) string {
+-	// The ident is a string we will send to upstream servers in clear-text.
+-	// For privacy reasons, make sure it doesn't expose any meaningful user
+-	// metadata. We just use the base64-encoded hashed ID, so that people don't
+-	// start relying on the string being an integer or following a pattern.
+-	var b [64]byte
+-	binary.LittleEndian.PutUint64(b[:], uint64(u.ID))
+-	h := sha256.Sum256(b[:])
+-	return hex.EncodeToString(h[:16])
++	return fmt.Sprintf("uid%d", u.ID)
+ }
+ 
+ func (net *network) runConn(ctx context.Context) error {
+-- 
+2.43.0
+

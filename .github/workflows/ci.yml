@@ -45,9 +45,33 @@ jobs:
       - if: failure()
         run: cat ergo.log
       - name: Install script syntax
-        run: for f in server/irc/install.sh server/irc/ircage-backup server/irc/ircage-alerts server/soju/ircage-soju-firewall tool/ergo_test_server.sh; do bash -n "$f"; done
+        run: for f in server/irc/install.sh server/irc/ircage-backup server/irc/ircage-alerts server/soju/ircage-soju-firewall server/bouncer/install.sh server/bouncer/ircage-bouncer-firewall server/bouncer/ircage-bouncer-backup server/bouncer/ircage-bouncer-alerts tool/bouncer_install_test.sh tool/ergo_test_server.sh; do bash -n "$f"; done
       - name: What the bouncer may connect to
         run: sudo tool/soju_firewall_test.sh
+
+  bouncer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test test/*.test.js
+        working-directory: server/bouncer
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: soju's own tests, with IRCage's patches
+        run: |
+          git clone -q --depth 1 --branch v0.11.1 https://codeberg.org/emersion/soju.git /tmp/soju
+          cd /tmp/soju
+          git apply "$GITHUB_WORKSPACE"/server/soju/patches/*.patch
+          go test . ./identd
+      - name: Install the bouncer, use it, load it
+        run: sudo tool/bouncer_install_test.sh
+      - if: failure()
+        run: sudo journalctl -u soju -u ircage-bouncer-login -u postgresql@16-main --no-pager -n 80
 
   picture-host:
     runs-on: ubuntu-latest
