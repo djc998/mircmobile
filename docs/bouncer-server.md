@@ -107,7 +107,11 @@ On a Mac with PostgreSQL 14, Dec 1, 2026 (1,000 people, 2,000 connections):
 | Memory, soju | 340 MB idle, 515 MB after the chat |
 | Stored | about 440 bytes a message |
 
-Not yet run on the Oracle server, with people's apps connected, or over days.
+In CI (Ubuntu 24.04 on x86, 300 people with an IPv6 address each): every
+ident right while over 400 connections shared a port number with someone
+else's, 0 of 60,000 messages lost, 168 MB.
+
+Not yet run on ARM or the Oracle server, with people's apps connected, or over days.
 
 ## Not there yet
 
