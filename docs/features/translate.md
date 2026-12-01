@@ -44,12 +44,19 @@ frameworks repackaged by someone else. ML Kit's start-up provider is removed
 from the manifest: it starts at the first translation, after the dialog.
 
 **Google's rules:** the button wording and "powered by Google Translate" are
-there, and the disclaimer (dialog, Settings, support page); it's not offered
-in rooms whose name is adult. Its badge (`assets/google_translate/`, Google's
+there, and the disclaimer (dialog, Settings, support page). Its badge (`assets/google_translate/`, Google's
 files unaltered: color on light, white on dark) is beside each translation:
 under a message, in the preview before sending and under what you sent.
-Messages themselves can still be adult or
-hateful, which we can't rule out; read the branding rules before release.
+Its rules also keep its
+name off adult and hateful content. It was hidden in rooms with an adult name
+at first and is offered everywhere now (the owner's decision).
+
+**Adult and offensive words:** neither translator skips them. Checked with
+seven French and English messages, six with sexual words or swearing: Apple (Mac) and
+Google (Android emulator) translated every one. With **Hide offensive words** on,
+translations under a message are masked like messages are ("s***"); that list
+is English slurs and swearing, not sexual words, and what you send is shown
+as it will be sent.
 
 ## Measured (Nov 30, 2026)
 

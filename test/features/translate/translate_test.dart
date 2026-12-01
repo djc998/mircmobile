@@ -314,10 +314,19 @@ void main() {
     await _end(tester);
   });
 
-  testWidgets("Google's isn't offered in adult rooms", (tester) async {
-    await _room(tester, _Translator(TranslateEngine.google), room: '#sexchat');
+  testWidgets("Google's is offered in adult rooms; offensive words are "
+      'hidden in translations', (tester) async {
+    final translator = _Translator(TranslateEngine.google);
+    await _room(tester, translator, room: '#sexchat');
     await _longPress(tester, 'ça va');
-    expect(find.textContaining('Translate'), findsNothing);
+    await tester.tap(find.text('Translate with Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use it'));
+    await tester.pumpAndSettle();
+    translator.answer.complete((text: 'Shit, it is cold', from: 'fr'));
+    await tester.pumpAndSettle();
+    // The filter is on by default.
+    expect(find.text('S***, it is cold'), findsOneWidget);
     await _end(tester);
   });
 
