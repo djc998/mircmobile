@@ -7,14 +7,16 @@
 //
 //   GET /v1/bouncer/networks -> 200 {"networks": [{"id", "name",
 //       "description", "addr", "tls", "ipv6", "certfp", "alwaysOn",
-//       "adult", "users", "login"}]}
+//       "adult", "users", "login",
+//       "needsLogin"}]}
 //
 // It's also the app's list of networks to add (docs/features/networks.md):
 // `alwaysOn` false is a network the bouncer can't keep you on (servers with
 // a self-signed certificate each), `adult` one the app hides with Hide
 // adult rooms, and `users` the last count (null when unknown), largest
 // first. `login` is how the bouncer can log in to a registered nickname
-// there: certificate, password, nickserv or none. Counts refreshed on the server (`ircage-bouncer-networks count`)
+// there: certificate, password, nickserv or none. `needsLogin` is a network
+// that only lets our server in with a login while connecting. Counts refreshed on the server (`ircage-bouncer-networks count`)
 // are kept apart too, and win over the list's snapshot.
 //
 // `addr` is what soju's `network create -addr` takes: ircs://host:port, or
@@ -64,6 +66,12 @@ export function readNetworks(listText, pinsText = '', countsText = '') {
     if (!LOGINS.has(login) || (login !== 'none' && !n.tls)) {
       throw new Error(`${where}: login must be certificate, password, nickserv or none (none without TLS)`);
     }
+    if (n.needsLogin !== undefined && typeof n.needsLogin !== 'boolean') {
+      throw new Error(`${where}: needsLogin must be true or false`);
+    }
+    if (n.needsLogin && login !== 'certificate') {
+      throw new Error(`${where}: needsLogin is only for certificate logins`);
+    }
     const users = [counts[n.id], n.users].find((u) => Number.isInteger(u) && u >= 0) ?? null;
     return {
       id: n.id,
@@ -79,6 +87,7 @@ export function readNetworks(listText, pinsText = '', countsText = '') {
       adult: n.adult === true,
       users,
       login,
+      needsLogin: n.needsLogin === true,
     };
   }).sort((a, b) => (b.users ?? -1) - (a.users ?? -1));
 }
@@ -110,7 +119,7 @@ export function createNetworkList(load) {
     return json(
       {
         networks: networks.map(
-          ({ id, name, description, addr, tls, ipv6, certfp, alwaysOn, adult, users, login }) => ({
+          ({ id, name, description, addr, tls, ipv6, certfp, alwaysOn, adult, users, login, needsLogin }) => ({
             id,
             name,
             description,
@@ -122,6 +131,7 @@ export function createNetworkList(load) {
             adult,
             users,
             login,
+            needsLogin,
           }),
         ),
       },

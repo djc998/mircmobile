@@ -116,6 +116,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the last word of the sign-up command).
 
 ### Fixed
+- **Always on with Libera.Chat.** Libera only lets cloud servers in with a
+  login while connecting. Adding it Always on now asks for your registered
+  nickname, logs in with it, and swaps the password for a certificate. The
+  list marks such networks (`needsLogin`); a network that refused for that
+  says so and what to do.
 - **Signing in again after signing out of IRCage.** With other networks set
   up, there was no Sign in left anywhere. Settings → IRCage account and Your
   networks (You) now always offer it.

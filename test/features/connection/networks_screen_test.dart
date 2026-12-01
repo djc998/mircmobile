@@ -346,6 +346,157 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  for (final (name, nickServ, done) in [
+    ('linked', 'Added fingerprint', true),
+    ('not linked', 'Insufficient parameters', false),
+  ]) {
+    testWidgets('a network that needs the login first: $name', (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = MemoryKeyValueStore({
+        'ircageBouncerUsed': '1',
+        'customNetworks':
+            '[{"host":"irc.libera.chat","name":"Libera.Chat","port":6697,'
+            '"useTls":true}]',
+        'savedConnection': '{"nick":"dj","networkHost":""}',
+      });
+      final secrets = MemorySecretStore();
+      await IrcageAccountRepository(
+        store,
+        secrets,
+      ).save(const IrcageCredentials(account: 'dj', password: 'pw'));
+      final transports = <(String, _Transport)>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            keyValueStoreProvider.overrideWithValue(store),
+            secretStoreProvider.overrideWithValue(secrets),
+            alwaysOnAccessServiceProvider.overrideWithValue(_Access([_member])),
+            outsideNetworksServiceProvider.overrideWithValue(
+              _Networks([
+                const OutsideNetwork(
+                  id: 'libera',
+                  name: 'Libera.Chat',
+                  addr: 'ircs://irc.libera.chat:6697',
+                  tls: true,
+                  ipv6: true,
+                  login: OutsideLogin.certificate,
+                  needsLogin: true,
+                ),
+              ]),
+            ),
+            transportFactoryProvider.overrideWithValue((
+              host,
+              port, {
+              required useTls,
+              trustedFingerprints = const {},
+            }) {
+              final t = _Transport();
+              transports.add((host, t));
+              return t;
+            }),
+          ],
+          child: const IrcApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final bouncer = transports
+          .firstWhere((t) => t.$1 == ircageBouncerHost)
+          .$2;
+      bouncer.incoming
+        ..add(':bnc CAP * LS :$_caps')
+        ..add(':bnc CAP * ACK :$_caps')
+        ..add('AUTHENTICATE +')
+        ..add(':bnc 903 dj :SASL authentication successful')
+        ..add(':bnc 001 dj :Welcome to soju');
+      await tester.pumpAndSettle();
+      await showYou(tester);
+      await networkMenu(tester, 'Libera.Chat', 'Stay online with IRCage');
+      expect(find.textContaining('has a confirmed email'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password'),
+        'secret',
+      );
+      await tester.tap(find.text('Log in').last);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        bouncer.written.where((l) => l.contains('network create')).single,
+        endsWith('-enabled false'),
+      );
+      bouncer.incoming.add(
+        // One message.
+        // ignore: missing_whitespace_between_adjacent_strings
+        'BOUNCER NETWORK 9 state=disconnected;name=Libera.Chat;'
+        'host=irc.libera.chat',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        bouncer.written,
+        containsAllInOrder([
+          // One command.
+          // ignore: no_adjacent_strings_in_list
+          'PRIVMSG BouncerServ :sasl set-plain -network "Libera.Chat" '
+              '"dj" "secret"',
+          'PRIVMSG BouncerServ :network update "Libera.Chat" -enabled true',
+        ]),
+      );
+      // Not linked before it's in.
+      expect(
+        bouncer.written.where((l) => l.contains('certfp generate')),
+        isEmpty,
+      );
+      final libera = transports.last.$2;
+      libera.incoming.add(':bnc 001 dj :Welcome');
+      bouncer.incoming.add('BOUNCER NETWORK 9 state=connected');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      final fp = 'ab' * 64;
+      bouncer.incoming.add(
+        ':BouncerServ!b@bnc PRIVMSG dj :SHA-512 fingerprint: $fp',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(libera.written, contains('PRIVMSG NickServ :CERT ADD $fp'));
+      libera.incoming.add(
+        ':NickServ!n@services NOTICE dj :$nickServ \x02$fp\x02',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      if (done) {
+        expect(
+          bouncer.written,
+          contains('PRIVMSG BouncerServ :network update "Libera.Chat"'),
+        );
+        bouncer.incoming.add('BOUNCER NETWORK 9 state=connecting');
+        await tester.pump(const Duration(seconds: 1));
+        bouncer.incoming.add('BOUNCER NETWORK 9 state=connected');
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump(const Duration(seconds: 25));
+      await tester.pumpAndSettle();
+      expect(
+        bouncer.written.contains(
+          'PRIVMSG BouncerServ :sasl reset -network "Libera.Chat"',
+        ),
+        !done,
+      );
+      expect(
+        bouncer.written.contains(
+          'PRIVMSG BouncerServ :network update "Libera.Chat" -enabled false',
+        ),
+        !done,
+      );
+      // Stays Direct when it didn't work; the password is nowhere here.
+      expect(
+        store.getString('customNetworks')?.contains('irc.libera.chat') ?? false,
+        !done,
+      );
+      expect(store.values.values.join(), isNot(contains('secret')));
+      expect(secrets.values.values, isNot(contains('secret')));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
   group('the network list', () {
     test('counts, adult and always-on', () {
       final n = OutsideNetwork.fromJson({
@@ -883,6 +1034,13 @@ void main() {
         'error': 'Closing Link: compromised host',
       }),
       contains('refused the connection'),
+    );
+    expect(
+      says({
+        'state': 'disconnected',
+        'error': 'fatal server error: Closing Link: x (SASL access only)',
+      }),
+      contains('Needs your registered nickname'),
     );
     expect(
       says({'state': 'disconnected', 'error': 'dial tcp: i/o timeout'}),

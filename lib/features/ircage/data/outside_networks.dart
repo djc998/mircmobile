@@ -43,6 +43,7 @@ class OutsideNetwork {
     this.adult = false,
     this.users,
     this.login = OutsideLogin.none,
+    this.needsLogin = false,
   });
 
   /// A built-in network, for when the list can't be fetched: Direct only,
@@ -103,6 +104,8 @@ class OutsideNetwork {
                     .firstOrNull ??
                 OutsideLogin.none
           : OutsideLogin.none,
+      needsLogin:
+          tls && json['needsLogin'] == true && json['login'] == 'certificate',
     );
   }
 
@@ -136,6 +139,10 @@ class OutsideNetwork {
 
   /// How the bouncer can log in to a registered nickname there.
   final OutsideLogin login;
+
+  /// Whether it only lets IRCage's server in with a login to a registered
+  /// nickname while connecting (Libera.Chat, for cloud servers).
+  final bool needsLogin;
 
   /// The server's host name.
   String get host => Uri.parse(addr.replaceFirst('+insecure', '')).host;

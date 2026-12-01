@@ -100,6 +100,10 @@ String _limitNote(AlwaysOnAccess access, int used) => switch (access.networks) {
 /// What happens to a login on an Always on network, in plain words; null
 /// when the bouncer can't log in there.
 String? alwaysOnLoginNote(OutsideNetwork n) => switch (n.login) {
+  OutsideLogin.certificate when n.needsLogin =>
+    "${n.name} only lets IRCage's server in with a registered nickname that "
+        'has a confirmed email. IRCage logs in with your password once, '
+        "swaps it for a certificate, and doesn't keep it.",
   OutsideLogin.certificate =>
     'IRCage links a certificate to your nickname, using your password '
         "once. The password isn't kept.",
@@ -151,6 +155,9 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
   String? _nickError;
   String? _loginError;
 
+  /// Always on there needs the login.
+  bool get _mustLogIn => _alwaysOn && widget.network.needsLogin;
+
   @override
   void dispose() {
     _nick.dispose();
@@ -169,7 +176,7 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
       return;
     }
     ({String account, String password})? login;
-    if (_registered &&
+    if ((_registered || _mustLogIn) &&
         (!_alwaysOn || alwaysOnLoginNote(widget.network) != null)) {
       final account = _account.text.trim().isEmpty
           ? nick
@@ -260,10 +267,22 @@ class _AddNetworkFormState extends State<_AddNetworkForm> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('I have a registered nickname'),
                 subtitle: Text(loginNote(n, alwaysOn: _alwaysOn)),
-                value: _registered,
-                onChanged: (v) => setState(() => _registered = v),
+                value: _registered || _mustLogIn,
+                onChanged: _mustLogIn
+                    ? null
+                    : (v) => setState(() => _registered = v),
               ),
-              if (_registered) ...[
+              if (_mustLogIn)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    "Don't have one? Choose Only while the app is open, "
+                    'register there, then choose Stay online with IRCage in '
+                    "${n.name}'s menu.",
+                    style: muted,
+                  ),
+                ),
+              if (_registered || _mustLogIn) ...[
                 TextField(
                   controller: _account,
                   autocorrect: false,
