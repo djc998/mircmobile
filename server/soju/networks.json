@@ -11,7 +11,8 @@
       "ipv6": true,
       "certfp": null,
       "users": 31359,
-      "login": "certificate"
+      "login": "certificate",
+      "needsLogin": true
     },
     {
       "id": "hybridirc",

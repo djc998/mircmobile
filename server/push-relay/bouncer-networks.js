@@ -171,6 +171,13 @@ if (command === 'list') {
       failed = true;
     }
   }
+  // Passwords soju replaced by a certificate are wiped from the database
+  // (Debian's SQLite does that); this clears the write-ahead log's copies.
+  try {
+    execFileSync('sqlite3', [sojuDb, 'PRAGMA busy_timeout=2000; PRAGMA wal_checkpoint(TRUNCATE);'], {
+      stdio: 'ignore',
+    });
+  } catch {}
   if (failed) process.exit(1);
 } else if (command === 'members') {
   const members = [...new MembersFile(membersFile).load()].sort();

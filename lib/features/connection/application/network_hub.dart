@@ -315,9 +315,9 @@ class NetworkHub {
     ({String account, String password})? login,
   }) async {
     final result = await addOutsideNetwork(_app, network, nick: nick);
-    if (result == AddResult.sent && login != null) {
-      unawaited(logIn(network, nick, login));
-    }
+    final loggedIn = result == AddResult.sent && login != null
+        ? logIn(network, nick, login)
+        : null;
     // Refused, most likely: places ran out since it was offered.
     final why = result == AddResult.notReachable
         ? await alwaysOnAccess(_app)
@@ -328,6 +328,9 @@ class NetworkHub {
             'Try again another day.',
       AddResult.notReachable when why.state == AlwaysOnState.blocked =>
         "Always on isn't available for your IRCage account.",
+      AddResult.sent when network.needsLogin =>
+        'Adding ${network.name} and logging in. Keep the app open for a '
+            'minute.',
       AddResult.sent =>
         'Adding ${network.name}. It shows in Your networks (You) once '
             'connected, and stays online when the app is closed.',
@@ -335,11 +338,14 @@ class NetworkHub {
       AddResult.notReachable =>
         "Couldn't reach IRCage's Always on service. Try again in a minute.",
     });
+    // Without its login it isn't on there.
+    if (network.needsLogin && loggedIn != null) return await loggedIn;
     return result == AddResult.sent;
   }
 
   /// Sets up the login on an Always on network, telling how it went.
-  Future<void> logIn(
+  /// Returns whether it's done.
+  Future<bool> logIn(
     OutsideNetwork network,
     String nick,
     ({String account, String password}) login,
@@ -352,6 +358,15 @@ class NetworkHub {
       nick: nick,
     );
     say(switch (result) {
+      AlwaysOnLogin.done when network.needsLogin =>
+        'Logged in to ${login.account} on ${network.name} with a '
+            "certificate. Your password isn't kept.",
+      AlwaysOnLogin.refused =>
+        "${network.name} didn't let IRCage in as ${login.account}. Check the "
+            'password, and that the nickname has a confirmed email.',
+      AlwaysOnLogin.notLinked =>
+        "Couldn't link a certificate to ${login.account} on ${network.name}, "
+            "so it's off for now. Your password isn't kept.",
       AlwaysOnLogin.done when network.login == OutsideLogin.certificate =>
         'Logged in to ${login.account} on ${network.name} and asked NickServ '
             "to add IRCage's certificate. Its reply is in the NickServ chat "
@@ -363,6 +378,7 @@ class NetworkHub {
         "Couldn't set up the login on ${network.name} yet. Try again from "
             "its menu once it's connected.",
     });
+    return result == AlwaysOnLogin.done;
   }
 
   /// Logs in to a registered nickname on an Always on network already
@@ -417,8 +433,17 @@ class NetworkHub {
     if (!isValidNick(nick)) {
       return say('Set your nickname first, in Settings → You.');
     }
+    ({String account, String password})? login;
+    if (listed.needsLogin) {
+      login = await showAlwaysOnLoginDialog(
+        context,
+        network: listed,
+        nick: nick,
+      );
+      if (login == null || !context.mounted) return;
+    }
     // Only leaves Direct once the bouncer has it.
-    if (!await addAlwaysOn(listed, nick)) return;
+    if (!await addAlwaysOn(listed, nick, login: login)) return;
     await _forget(c, session);
   }
 

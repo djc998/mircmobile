@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irc_client/core/irc/cap_negotiator.dart';
+import 'package:irc_client/core/irc/formatting.dart';
 import 'package:irc_client/core/irc/irc_client.dart';
 import 'package:irc_client/core/irc/irc_events.dart';
 import 'package:irc_client/core/irc/networks.dart';
@@ -58,6 +59,8 @@ String createCommand(OutsideNetwork network, {required String nick}) => [
   '-username $outsideUsername',
   '-realname ${quote(outsideRealname)}',
   if (network.certfp case final fp?) '-certfp $fp',
+  // Connects once it has its login.
+  if (network.needsLogin) '-enabled false',
 ].join(' ');
 
 /// soju splits BouncerServ commands into words, with "..." for spaces.
@@ -218,6 +221,13 @@ enum AlwaysOnLogin {
 
   /// The network isn't on the bouncer, or didn't connect in time.
   notConnected,
+
+  /// The network didn't let us in: a wrong password, or an email that isn't
+  /// confirmed.
+  refused,
+
+  /// Logged in, but the certificate couldn't be linked.
+  notLinked,
 }
 
 /// Sets up the login to [account] on [network], once it's on the bouncer.
@@ -240,6 +250,18 @@ Future<AlwaysOnLogin> logInAlwaysOn(
     wait,
   );
   if (on == null) return AlwaysOnLogin.notConnected;
+  if (network.needsLogin ||
+      (network.login == OutsideLogin.certificate && wantsLogin(on))) {
+    return await _logInWhileConnecting(
+      container,
+      bouncer,
+      on,
+      account: account,
+      password: password,
+      services: NetworkServices(servicesFor(network.host)),
+      wait: wait,
+    );
+  }
   for (final command in loginCommands(
     network,
     name: on.name,
@@ -273,27 +295,9 @@ Future<AlwaysOnLogin> linkCertificate(
   required NetworkServices services,
   Duration wait = const Duration(seconds: 60),
 }) async {
-  String? state() => bouncerNetworksOf(
-    container.read(chatControllerProvider),
-  )[bouncerNetworkId]?.state;
-  // The reconnect: away from connected (briefly), then back.
-  await _until(
-    () => state() != 'connected' ? true : null,
-    const Duration(seconds: 10),
-  );
-  final back = await _until(() => state() == 'connected' ? true : null, wait);
-  final session = back == null
-      ? null
-      : await _until(() {
-          for (final n
-              in container.read(chatControllerProvider).networks.values) {
-            if (n.config.bouncerNetwork == bouncerNetworkId &&
-                n.status == IrcConnectionStatus.connected) {
-              return n;
-            }
-          }
-          return null;
-        }, const Duration(seconds: 20));
+  final session = await _reconnected(container, bouncerNetworkId, wait)
+      ? await _sessionOf(container, bouncerNetworkId)
+      : null;
   if (session == null) return AlwaysOnLogin.notConnected;
   final identify = services.identifyAs(account, password, nick: nick);
   session.client
@@ -301,6 +305,122 @@ Future<AlwaysOnLogin> linkCertificate(
     ..sendRaw('PRIVMSG ${services.nickServ} :CERT ADD');
   return AlwaysOnLogin.done;
 }
+
+/// Whether [n] was refused because it connected without a login.
+bool wantsLogin(BouncerNetwork n) =>
+    n.state != 'connected' &&
+    (n.attributes['error'] ?? '').toLowerCase().contains('sasl');
+
+/// For a network that lets our server in only with a login while
+/// connecting: logs in with the password (SASL PLAIN), links a new
+/// certificate by its fingerprint, and reconnects with that. The bouncer
+/// has the password only meanwhile: it's replaced by the certificate, or
+/// forgotten when anything goes wrong, and the network is then switched off
+/// so it isn't tried over and over.
+Future<AlwaysOnLogin> _logInWhileConnecting(
+  ProviderContainer container,
+  NetworkSession bouncer,
+  BouncerNetwork on, {
+  required String account,
+  required String password,
+  required NetworkServices services,
+  required Duration wait,
+}) async {
+  final target = quote(on.name);
+  void tell(String command) =>
+      bouncer.client.sendRaw('PRIVMSG BouncerServ :$command');
+  AlwaysOnLogin giveUp(AlwaysOnLogin why) {
+    tell('sasl reset -network $target');
+    tell('network update $target -enabled false');
+    return why;
+  }
+
+  final heard = <MessageEvent>[];
+  final listening = <StreamSubscription<IrcEvent>>[];
+  void listen(IrcClient client) => listening.add(
+    client.events.listen((e) {
+      if (e is MessageEvent && !e.isOwn && !e.history) heard.add(e);
+    }),
+  );
+  try {
+    tell(
+      'sasl set-plain -network $target ${quote(account)} ${quote(password)}',
+    );
+    tell('network update $target -enabled true');
+    if (!await _reconnected(container, on.id, wait)) {
+      return giveUp(AlwaysOnLogin.refused);
+    }
+    final session = await _sessionOf(container, on.id);
+    if (session == null) return giveUp(AlwaysOnLogin.notConnected);
+    listen(bouncer.client);
+    if (!identical(session.client, bouncer.client)) listen(session.client);
+
+    // The bouncer forgets the password here.
+    tell('certfp generate -network $target');
+    final fingerprint = await _until(() {
+      for (final e in heard) {
+        if (e.sender.toLowerCase() != 'bouncerserv') continue;
+        final m = RegExp('SHA-512 fingerprint: ([0-9a-f]{128})')
+            .firstMatch(e.text);
+        if (m != null) return m[1];
+      }
+      return null;
+    }, const Duration(seconds: 20));
+    if (fingerprint == null) return giveUp(AlwaysOnLogin.notLinked);
+    session.client.sendRaw(
+      'PRIVMSG ${services.nickServ} :CERT ADD $fingerprint',
+    );
+    final added = await _until(() {
+      for (final e in heard) {
+        final text = stripFormatting(e.text).toLowerCase();
+        if (e.sender.toLowerCase() == 'nickserv' &&
+            text.contains(fingerprint) &&
+            text.contains('added')) {
+          return true;
+        }
+      }
+      return null;
+    }, const Duration(seconds: 20));
+    if (added == null) return giveUp(AlwaysOnLogin.notLinked);
+    tell('network update $target');
+    return await _reconnected(container, on.id, wait)
+        ? AlwaysOnLogin.done
+        : giveUp(AlwaysOnLogin.notLinked);
+  } finally {
+    for (final l in listening) {
+      unawaited(l.cancel());
+    }
+  }
+}
+
+/// Waits for the bouncer's network [id] to go away from connected (briefly)
+/// and come back.
+Future<bool> _reconnected(
+  ProviderContainer container,
+  String id,
+  Duration wait,
+) async {
+  String? state() =>
+      bouncerNetworksOf(container.read(chatControllerProvider))[id]?.state;
+  await _until(
+    () => state() != 'connected' ? true : null,
+    const Duration(seconds: 10),
+  );
+  return await _until(() => state() == 'connected' ? true : null, wait) ??
+      false;
+}
+
+/// The app's own connection to the bouncer's network [id].
+Future<NetworkSession?> _sessionOf(ProviderContainer container, String id) =>
+    _until(() {
+      for (final n in container.read(chatControllerProvider).networks.values) {
+        if (n.config.bouncerNetwork == id &&
+            n.status == IrcConnectionStatus.connected) {
+          return n;
+        }
+      }
+      return null;
+    }, const Duration(seconds: 20));
 
 /// Polls [find] until it returns something, or [wait] runs out.
 Future<T?> _until<T>(T? Function() find, Duration wait) async {
@@ -331,6 +451,10 @@ String describeOutsideState(BouncerNetwork n) {
   if (error.contains('certificate') || error.contains('x509')) {
     return "Can't connect: the network's certificate changed. IRCage has "
         'been told and will fix it.';
+  }
+  if (wantsLogin(n)) {
+    return 'Needs your registered nickname there: Log in to a registered '
+        'nickname, in its menu.';
   }
   if (error.contains('banned') ||
       error.contains('k-line') ||

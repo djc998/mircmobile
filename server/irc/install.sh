@@ -382,6 +382,9 @@ cp "$HERE/../soju/soju.service" /etc/systemd/system/soju.service
 systemctl daemon-reload
 systemctl enable soju >/dev/null
 systemctl restart soju
+# Deleted passwords are wiped, not just marked as free space.
+[ "$(sqlite3 :memory: 'PRAGMA secure_delete')" != 0 ] ||
+  echo "Note: this SQLite doesn't wipe what's deleted; tell the developer."
 # Testers keep their three networks (soju's own limit is for everyone else).
 sleep 2
 /usr/local/bin/ircage-bouncer-networks limits ||

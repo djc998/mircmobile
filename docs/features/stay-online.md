@@ -43,6 +43,7 @@ offers:
 | login | Networks (Nov 30, 2026) | What happens | Password kept? |
 |---|---|---|---|
 | certificate | 40, e.g. Libera.Chat, hackint, freenode | `certfp generate`, reconnect, then once through the network's own connection `IDENTIFY` and `CERT ADD`; from then on soju logs in with SASL EXTERNAL | **No** (soju doesn't keep messages to NickServ) |
+| certificate, with `needsLogin` | Libera.Chat | it only lets cloud servers in with SASL and a confirmed email, so: created switched off, `sasl set-plain`, connect, `certfp generate`, `CERT ADD <its SHA-512 fingerprint>`, wait for NickServ's "Added", reconnect with EXTERNAL. Anything going wrong: `sasl reset` and off | **No**: soju has it only meanwhile (until the next login or Remove if the app closes then). The database wipes it (`secure_delete`, checked by install.sh) and its log is cleared every 5 minutes |
 | password | 13, e.g. EsperNet, Rizon | `sasl set-plain`, reconnect | Yes, on the server |
 | nickserv | 16, e.g. DALnet, OFTC | `-connect-command "PRIVMSG NickServ :IDENTIFY …"` | Yes, on the server |
 | none | 8: no services, or not encrypted | not offered | — |
@@ -59,6 +60,11 @@ sudo sqlite3 /var/lib/soju/main.db "SELECT name, sasl_mechanism FROM Network"
 ```
 
 It should say `EXTERNAL` for Libera.Chat.
+
+Without `needsLogin`, a network that refused for lack of SASL is logged in to
+the same way. Its state says **Needs your registered nickname there**.
+Moving a Direct Libera.Chat to Always on asks for the login first and stays
+Direct until it's in.
 
 ## How it works
 
@@ -85,6 +91,10 @@ It should say `EXTERNAL` for Libera.Chat.
   ([networks.md](networks.md)).
 
 ## Tests
+
+By hand against real soju and a stand-in with Libera's rule (Nov 30, 2026):
+right password, refused first, wrong password, CERT ADD failing. Not against
+Libera.Chat itself.
 
 `test/features/connection/networks_screen_test.dart`: list validation, the
 exact BouncerServ command, the lowercase SASL login, the screen end to end,
